@@ -176,7 +176,9 @@ final class NowPlayingUITests: XCTestCase {
                     withVelocity: 150, thenHoldForDuration: 0.3)
         let landed = seconds()
         XCTAssertGreaterThan(landed, 30, "the drag didn't move the position")
-        XCTAssertTrue(waitUntil(10) { seconds() >= landed + 3 }, "the song didn't carry on from the new position")
+        // An uncached converted stream waits for its download to reach the
+        // new position, which can take a while.
+        XCTAssertTrue(waitUntil(30) { seconds() >= landed + 3 }, "the song didn't carry on from the new position")
     }
 
     @MainActor

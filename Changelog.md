@@ -11,6 +11,7 @@
 - **Servers:** switch, edit (the pencil) or add servers from Settings › Servers.
 - **Apple TV:** the app now declares background audio, so music keeps playing when you switch to another app.
 - **Buy Me a Coffee** in Settings › About on iPhone and iPad. On Apple TV, the About QR code now opens the same page instead of PayPal.
+- **CarPlay:** Home (Favourite Songs, Recently Played, Recently Added) and Library (Playlists, Songs, Albums, Artists, Genres, Downloads), with a header on album, playlist and genre pages (cover, full title, and Play and Shuffle side by side), the system Now Playing screen with shuffle, repeat and its Queue. Downloads play without signal.
 - **Search** opens its field as soon as you choose it, with quick starts from your genres and playlists, and recent searches.
 - **Settings:** servers, playback (quality, crossfade, even volume), queue, appearance (System, Dark or Light, and the highlight colour), downloads, storage and About.
 - **Layouts for every screen size:** a tab bar on iPhone, and a sidebar with the library's sections on iPad. Pages lay out side by side when there's room, and it adapts as you fold or unfold an iPhone Duo or resize an iPad window.
