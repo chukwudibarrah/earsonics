@@ -27,3 +27,4 @@ Bring the iPhone app's visual style to the Apple TV app (the midnight palette wi
 ### Known issues
 
 - Rarely (about once per full UI-test batch, never on its own), Select on the first Home album right after launch does nothing, even with focus on it. One cause was fixed in 1.11. The UI tests now record a screenshot and the element tree when it happens.
+- Seeking far ahead in a song that isn't cached yet, at an MP3 quality, waits until the download reaches that point (about 15 seconds on a home network). Original quality seeks straight away. Planned fix: restart the conversion at the new position (Subsonic's `timeOffset`).

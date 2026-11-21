@@ -355,6 +355,36 @@ public final class AudioPlayerService: NSObject {
             self?.seek(to: e.positionTime)
             return .success
         }
+        // Shuffle and repeat buttons on CarPlay's Now Playing screen (and
+        // other system controls) send these.
+        cc.changeShuffleModeCommand.addTarget { [weak self] event in
+            guard let self, let e = event as? MPChangeShuffleModeCommandEvent else { return .commandFailed }
+            if (e.shuffleType != .off) != self.isShuffled { self.toggleShuffle() }
+            return .success
+        }
+        cc.changeRepeatModeCommand.addTarget { [weak self] event in
+            guard let self, let e = event as? MPChangeRepeatModeCommandEvent else { return .commandFailed }
+            let wanted: RepeatMode = switch e.repeatType {
+            case .one: .one
+            case .all: .all
+            default: .off
+            }
+            // off → all → one → off: at most two steps to any mode.
+            for _ in 0..<RepeatMode.allCases.count where self.repeatMode != wanted { self.cycleRepeat() }
+            return .success
+        }
+        updateRemoteModes()
+    }
+
+    /// Shows the current shuffle and repeat modes on system controls.
+    private func updateRemoteModes() {
+        let cc = MPRemoteCommandCenter.shared()
+        cc.changeShuffleModeCommand.currentShuffleType = isShuffled ? .items : .off
+        cc.changeRepeatModeCommand.currentRepeatType = switch repeatMode {
+        case .off: .off
+        case .one: .one
+        case .all: .all
+        }
     }
 
     // MARK: - Load songs
@@ -936,6 +966,7 @@ public final class AudioPlayerService: NSObject {
         if transitionState == .crossfading { settleTransition() }
         playQueue.toggleShuffle()
         revalidatePrewarm()
+        updateRemoteModes()
     }
 
     // MARK: - Repeat
@@ -944,6 +975,7 @@ public final class AudioPlayerService: NSObject {
         // Repeat One never transitions to another track; otherwise the mode
         // can change what comes after the last track.
         if repeatMode == .one { cancelPrewarm() } else { revalidatePrewarm() }
+        updateRemoteModes()
     }
 
     // MARK: - Saving and restoring the queue
@@ -1248,6 +1280,8 @@ public final class AudioPlayerService: NSObject {
     private static let nowPlayingArtworkSize = 600
 
     public func updateNowPlaying() {
+        // Loading or restoring a queue can change shuffle too.
+        updateRemoteModes()
         guard let song = currentSong else {
             artworkTask?.cancel()
             artworkLoadingID = nil
@@ -1266,7 +1300,10 @@ public final class AudioPlayerService: NSObject {
             MPMediaItemPropertyAlbumTitle: song.album ?? "",
             MPNowPlayingInfoPropertyElapsedPlaybackTime: elapsed,
             MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0,
-            MPMediaItemPropertyPlaybackDuration: total
+            MPMediaItemPropertyPlaybackDuration: total,
+            // Tells system views (CarPlay's Dashboard, the Lock Screen) it's music.
+            MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
+            MPNowPlayingInfoPropertyIsLiveStream: false,
         ]
         if let track = song.track { info[MPMediaItemPropertyAlbumTrackNumber] = track }
         if let art = nowPlayingArtwork, art.coverArt == song.coverArt {

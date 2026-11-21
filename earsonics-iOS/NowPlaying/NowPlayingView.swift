@@ -237,10 +237,17 @@ private struct Scrubber: View {
     private func commit(_ value: Double) {
         settle?.cancel()
         player.seek(to: value)
-        // Keep showing where it was dragged until the player catches up.
+        // Keep showing where it was dragged until playback gets there: a
+        // song that's still streaming takes a moment to reach a later spot,
+        // and the thumb shouldn't jump back meanwhile.
         settle = Task {
-            try? await Task.sleep(for: .milliseconds(500))
-            guard !Task.isCancelled else { return }
+            // Converted (MP3) streams can only seek as far as they've
+            // downloaded, so a long jump can take a while.
+            let deadline = Date.now.addingTimeInterval(30)
+            repeat {
+                try? await Task.sleep(for: .milliseconds(250))
+                guard !Task.isCancelled else { return }
+            } while abs(player.currentTime - value) > 2 && Date.now < deadline
             dragValue = nil
         }
     }
