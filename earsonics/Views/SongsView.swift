@@ -39,14 +39,21 @@ struct SongsView: View {
                             .padding(.horizontal, AppLayout.horizontalPadding)
                             .padding(.bottom, 10)
                         HStack(spacing: 16) {
+                            let isThisPlaying = PlaySource.shared.isPlaying(context: nil, source: "tracks")
                             Button {
-                                appState.player.load(songs: vm.songs, startIndex: 0, shuffle: false)
+                                if isThisPlaying {
+                                    appState.player.togglePlayPause()
+                                } else {
+                                    appState.player.load(songs: vm.songs, startIndex: 0, shuffle: false)
+                                    PlaySource.shared.record("tracks")
+                                }
                             } label: {
-                                Label("Play", systemImage: "play.fill")
+                                PlayToggleLabel(isThisPlaying: isThisPlaying)
                             }
                             Button {
                                 appState.player.load(songs: vm.songs, startIndex: Int.random(in: vm.songs.indices),
                                                      shuffle: true)
+                                PlaySource.shared.record("tracks")
                             } label: {
                                 Label("Shuffle play", systemImage: "shuffle")
                             }
@@ -56,7 +63,8 @@ struct SongsView: View {
 
                         LazyVStack(spacing: 2) {
                             ForEach(Array(vm.songs.enumerated()), id: \.element.id) { idx, song in
-                                SongRow(song: song, index: idx, contextSongs: vm.songs, playlists: playlists, showTrackNumber: false)
+                                SongRow(song: song, index: idx, contextSongs: vm.songs, playlists: playlists, showTrackNumber: false,
+                                        source: "tracks")
                             }
 
                             if vm.hasMore {

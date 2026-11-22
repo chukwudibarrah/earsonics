@@ -64,4 +64,21 @@ final class PlaybackUITests: RemoteTestCase {
         }
         XCTAssertEqual(after, before + 1, "the play wasn't recorded once (play count \(before) → \(after))")
     }
+
+    /// A list's Play becomes Pause while that list plays, then Resume once
+    /// paused (Tracks: a mix, known by its page rather than an album).
+    @MainActor
+    func testTracksPlayBecomesPause() throws {
+        launchToHome()
+        selectTabFromRoot("Tracks")
+        let play = app.buttons["Play"]
+        waitFor(play, "the Tracks page didn't show Play")
+        // Focus lands on Play or the first song; Up from a song reaches Play.
+        for _ in 0..<3 where !focused.label.contains("Play") { press(.up) }
+        XCTAssertTrue(focused.label.contains("Play"), "couldn't focus Play; focused: \(focused.debugDescription)")
+        press(.select)
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 30), "Play didn't become Pause")
+        press(.select)
+        XCTAssertTrue(app.buttons["Resume"].waitForExistence(timeout: 10), "pausing didn't offer Resume")
+    }
 }

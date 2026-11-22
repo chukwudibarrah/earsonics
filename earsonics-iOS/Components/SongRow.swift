@@ -167,24 +167,3 @@ enum Playback {
     }
 }
 
-/// Which mix page started the current queue. Albums, artists, playlists and
-/// genres are known from the queue's context; a mix (Songs, Favourites,
-/// Downloads) isn't, so the page that played it is noted here. The note is
-/// tied to the queue's first entry, so it lapses as soon as anything else
-/// replaces the queue.
-@MainActor @Observable
-final class PlaySource {
-    static let shared = PlaySource()
-    private var key: String?
-    private var entryID: UUID?
-
-    func record(_ key: String?) {
-        self.key = key
-        entryID = key == nil ? nil : AudioPlayerService.shared.playQueue.entries.first?.id
-    }
-
-    func isPlaying(_ key: String) -> Bool {
-        guard key == self.key, let entryID else { return false }
-        return AudioPlayerService.shared.playQueue.entries.contains { $0.id == entryID }
-    }
-}

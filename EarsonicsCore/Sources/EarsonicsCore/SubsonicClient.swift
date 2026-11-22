@@ -8,8 +8,24 @@ public final class SubsonicClient {
 
     private let apiVersion = "1.16.1"
     /// Sent as the `c` parameter; servers show it as the player name, and
-    /// report it as `changedBy` on saved play queues.
+    /// report it as `changedBy` on saved play queues. Different on each
+    /// platform, so an app can tell another device's saved queue from its own
+    /// (see `QueueRestore.shouldOffer`). Apple TV keeps the original name.
+    #if os(tvOS)
     public nonisolated static let clientName = "earsonics"
+    #else
+    public nonisolated static let clientName = "earsonics-iOS"
+    #endif
+
+    /// What to call the app or device that saved a queue, for "Continue from…".
+    public nonisolated static func deviceName(forClient name: String?) -> String {
+        switch name {
+        case "earsonics":     return "your Apple TV"
+        case "earsonics-iOS": return "your iPhone or iPad"
+        case let other?:      return other
+        case nil:             return "another app"
+        }
+    }
     private let jsonFormat  = "json"
 
     // Current server (set by AppState)

@@ -17,6 +17,8 @@ struct ContentView: View {
     @State private var showNowPlaying = false
     @Namespace private var contentFocus
     @Environment(\.resetFocus) private var resetFocus
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var continueOffer: AudioPlayerService.ContinueOffer?
 
     enum AppTab: Hashable {
         case home, artists, genres, songs, playlists, starred, search, settings
@@ -169,6 +171,24 @@ struct ContentView: View {
             Button("Cancel", role: .cancel) { playlistAdder.pending = nil }
         } message: { add in
             Text(add.message)
+        }
+        // Back in the app and not playing: offer what another device was
+        // playing, if it's newer (see `AudioPlayerService.continueOffer`).
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            try? await Task.sleep(for: .seconds(1.5))   // let a launch restore finish first
+            guard !Task.isCancelled, playlistAdder.pending == nil else { return }
+            continueOffer = await player.continueOffer()
+        }
+        .alert(
+            "Continue listening?",
+            isPresented: Binding(get: { continueOffer != nil }, set: { if !$0 { continueOffer = nil } }),
+            presenting: continueOffer
+        ) { offer in
+            Button("Continue") { player.accept(offer) }
+            Button("Not Now", role: .cancel) {}
+        } message: { offer in
+            Text("“\(offer.song.title)”\(offer.song.artist.map { " by \($0)" } ?? "") was playing on \(offer.deviceName).")
         }
         .onAppear {
             if appState.serverStore.servers.isEmpty {

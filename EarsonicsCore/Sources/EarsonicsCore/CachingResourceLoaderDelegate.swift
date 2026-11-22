@@ -332,7 +332,9 @@ nonisolated final class CachingResourceLoaderDelegate: NSObject,
                                                   fileExtension: ext)
                     // Measure it for volume normalisation while it's fresh.
                     if let file = AudioCache.cachedFileURL(for: sid, serverID: server, quality: q, fileExtension: ext) {
-                        await LoudnessStore.shared.measureIfNeeded(fileURL: file, songId: sid, serverID: server)
+                        // Usually the song playing now: measure it first.
+                        await LoudnessStore.shared.measureIfNeeded(fileURL: file, songId: sid, serverID: server,
+                                                                   urgent: true)
                     }
                 }
             }

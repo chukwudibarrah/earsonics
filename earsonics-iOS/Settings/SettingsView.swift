@@ -56,7 +56,7 @@ struct SettingsView: View {
                         }
                         .settingsPicker("Balance volume")
                         .onChange(of: balance) { player.refreshVolume() }
-                        note("Uses Replay Gain tags where songs have them, and measures the rest as they download.")
+                        note("Uses Replay Gain tags where songs have them. Other songs are measured on this device, the next one while the current one plays, so each starts at its level.")
                     }
                 }
 

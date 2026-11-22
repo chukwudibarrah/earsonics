@@ -141,6 +141,29 @@ struct LoudnessFileTests {
         // Per server: the same song id on another server isn't measured.
         #expect(store.measurement(songId: "s1", serverID: UUID()) == nil)
     }
+
+    /// The song playing now jumps the queue, and a temporary copy is removed
+    /// once measured.
+    @MainActor
+    @Test func thePlayingSongIsMeasuredFirst() async throws {
+        let first = try writeWAV(amplitude: 0.5, channels: 2)
+        let second = try writeWAV(amplitude: 0.25, channels: 2)
+        let urgent = try writeWAV(amplitude: 0.1, channels: 2)
+        defer { [first, second, urgent].forEach { try? FileManager.default.removeItem(at: $0) } }
+        let store = LoudnessStore(fileURL: nil)
+        let serverID = UUID()
+        var reported: [String] = []
+        store.onMeasured = { songId, _ in reported.append(songId) }
+
+        store.measureIfNeeded(fileURL: first, songId: "a", serverID: serverID)    // starts at once
+        store.measureIfNeeded(fileURL: second, songId: "b", serverID: serverID)   // waits
+        store.measureIfNeeded(fileURL: urgent, songId: "now", serverID: serverID, urgent: true, deleteAfterwards: true)
+        for _ in 0..<200 where reported.count < 3 {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        #expect(reported == ["a", "now", "b"])
+        #expect(!FileManager.default.fileExists(atPath: urgent.path), "the temporary copy wasn't removed")
+    }
 }
 
 @Suite("Choosing each song's volume")
@@ -194,5 +217,39 @@ struct VolumeNormalisationTests {
         #expect(abs(Double(quiet) - pow(10, -1.0 / 20)) < 0.0001)
         // Never above full volume.
         #expect(VolumeNormalisation.volume(forGain: 12) == 1)
+    }
+}
+
+/// Fetching the next song ahead, to measure it before it plays.
+@Suite("Measuring the next song ahead")
+struct LookAheadTests {
+    private func song(trackGain: Double? = nil, albumGain: Double? = nil) throws -> Song {
+        var replayGain = ""
+        if trackGain != nil || albumGain != nil {
+            let fields = [trackGain.map { "\"trackGain\": \($0)" }, albumGain.map { "\"albumGain\": \($0)" }]
+                .compactMap { $0 }.joined(separator: ", ")
+            replayGain = ", \"replayGain\": {\(fields)}"
+        }
+        let json = "{\"id\": \"s\", \"title\": \"Song\"\(replayGain)}"
+        return try JSONDecoder().decode(Song.self, from: Data(json.utf8))
+    }
+
+    @Test func anUnknownSongIsFetched() throws {
+        #expect(LookAhead.needsFetch(try song(), mode: .track, isMeasured: false, hasLocalCopy: false))
+    }
+
+    @Test func aSongWhoseLevelIsKnownIsNot() throws {
+        #expect(!LookAhead.needsFetch(try song(), mode: .track, isMeasured: true, hasLocalCopy: false))
+        #expect(!LookAhead.needsFetch(try song(trackGain: -7), mode: .track, isMeasured: false, hasLocalCopy: false))
+        #expect(!LookAhead.needsFetch(try song(albumGain: -7), mode: .album, isMeasured: false, hasLocalCopy: false))
+    }
+
+    @Test func anAlbumTagAloneDoesntHelpSongBySong() throws {
+        // "Song by song" uses track tags, so an album tag alone still needs a measurement.
+        #expect(LookAhead.needsFetch(try song(albumGain: -7), mode: .track, isMeasured: false, hasLocalCopy: false))
+    }
+
+    @Test func aCopyOnTheDeviceIsMeasuredInsteadOfFetched() throws {
+        #expect(!LookAhead.needsFetch(try song(), mode: .track, isMeasured: false, hasLocalCopy: true))
     }
 }

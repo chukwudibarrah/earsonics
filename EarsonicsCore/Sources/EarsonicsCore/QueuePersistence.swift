@@ -75,4 +75,19 @@ public nonisolated enum QueueRestore: Sendable {
         let tolerance = remote.changedBy == clientName ? ownSaveTolerance : 0
         return changed > local.savedAt.addingTimeInterval(tolerance) ? remoteSnapshot : local
     }
+
+    /// Whether to offer continuing a queue saved on another device, when this
+    /// app comes back and isn't playing: saved by a different app or device,
+    /// more recently than this one saved its own, not offered before, and
+    /// somewhere else (another song, or more than half a minute away).
+    public static func shouldOffer(remote: SubsonicClient.RemotePlayQueue, localSavedAt: Date?,
+                                   currentSongID: String?, currentPosition: Double,
+                                   alreadyOffered: Date?, clientName: String = SubsonicClient.clientName) -> Bool {
+        guard !remote.songs.isEmpty, remote.songs.indices.contains(remote.currentIndex),
+              let changed = remote.changed, remote.changedBy != clientName,
+              changed != alreadyOffered else { return false }
+        if let localSavedAt, changed <= localSavedAt { return false }
+        let remoteSong = remote.songs[remote.currentIndex].id
+        return remoteSong != currentSongID || abs(remote.position - currentPosition) > 30
+    }
 }

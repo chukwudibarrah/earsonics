@@ -208,6 +208,18 @@ struct NowPlayingView: View {
                     .disabled(lyrics.isEmpty && plainLyrics?.value == nil)
 
                     Menu {
+                        SleepTimerMenuItems()
+                    } label: {
+                        Label {
+                            if player.sleepTimer != nil { SleepTimerStatus().labelStyle(.titleOnly) } else { Text("Sleep timer") }
+                        } icon: {
+                            Image(systemName: player.sleepTimer != nil ? "moon.fill" : "moon.zzz")
+                        }
+                        .font(.callout)
+                        .padding(.horizontal, 5).padding(.vertical, 12)
+                    }
+
+                    Menu {
                         Button {
                             newPlaylistName = ""
                             showNewPlaylistAlert = true

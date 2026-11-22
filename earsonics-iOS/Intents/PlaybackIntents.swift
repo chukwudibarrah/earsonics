@@ -1,0 +1,182 @@
+// earsonics-iOS/Intents/PlaybackIntents.swift
+import AppIntents
+import EarsonicsCore
+
+// Siri and Shortcuts: "Play my favourites in earsonics", "Shuffle my music in
+// earsonics", "Play my downloads in earsonics", and a playlist by name.
+// Audio playback intents, so Siri starts the music without opening the app
+// (on the phone or in CarPlay). Pausing, skipping and resuming already work
+// through the system's media controls.
+//
+// The intent type names and the playlist entity's id are what saved
+// shortcuts store: don't rename them.
+
+/// Why an intent couldn't play, in words Siri can say.
+enum PlaybackIntentError: Error, CustomLocalizedStringResourceConvertible {
+    case noServer
+    case nothingToPlay
+    case unreachable
+
+    var localizedStringResource: LocalizedStringResource {
+        switch self {
+        case .noServer:      "Add your music server in earsonics first."
+        case .nothingToPlay: "There’s nothing to play."
+        case .unreachable:   "earsonics can’t reach your music server."
+        }
+    }
+}
+
+/// Starts the app's state (the active server, the saved queue) if Siri
+/// launched the app in the background, and loads `songs`.
+@MainActor
+private enum IntentPlayback {
+    static func prepare() throws {
+        let appState = AppState.shared
+        guard appState.serverStore.activeServer != nil else { throw PlaybackIntentError.noServer }
+    }
+
+    static func play(_ songs: [Song], shuffle: Bool, context: PlayContext = .mix) throws {
+        guard !songs.isEmpty else { throw PlaybackIntentError.nothingToPlay }
+        AudioPlayerService.shared.load(songs: songs, startIndex: shuffle ? Int.random(in: songs.indices) : 0,
+                                       shuffle: shuffle, context: context)
+        PlaySource.shared.record(nil)
+    }
+}
+
+struct PlayFavouritesIntent: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "Play Favourites"
+    static let description = IntentDescription("Shuffles the songs you’ve starred.")
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        try IntentPlayback.prepare()
+        guard let songs = try? await SubsonicClient.shared.getStarred().songs else {
+            throw PlaybackIntentError.unreachable
+        }
+        try IntentPlayback.play(songs, shuffle: true)
+        return .result()
+    }
+}
+
+struct ShuffleLibraryIntent: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "Shuffle My Music"
+    static let description = IntentDescription("Plays a random mix from your whole library, and keeps it going.")
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        try IntentPlayback.prepare()
+        guard let songs = try? await SubsonicClient.shared.getRandomSongs(size: 200) else {
+            throw PlaybackIntentError.unreachable
+        }
+        try IntentPlayback.play(songs, shuffle: false)
+        return .result()
+    }
+}
+
+struct PlayDownloadsIntent: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "Play Downloads"
+    static let description = IntentDescription("Shuffles the music downloaded to this device. Works without a connection.")
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        try IntentPlayback.prepare()
+        guard let server = AppState.shared.serverStore.activeServer else { throw PlaybackIntentError.noServer }
+        try IntentPlayback.play(DownloadStore.shared.downloadedSongs(serverID: server.id), shuffle: true)
+        return .result()
+    }
+}
+
+struct PlayPlaylistIntent: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "Play Playlist"
+    static let description = IntentDescription("Plays one of your playlists.")
+
+    @Parameter(title: "Playlist")
+    var playlist: PlaylistEntity
+
+    @Parameter(title: "Shuffle", default: false)
+    var shuffle: Bool
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Play \(\.$playlist)") { \.$shuffle }
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        try IntentPlayback.prepare()
+        guard let songs = try? await SubsonicClient.shared.getPlaylist(id: playlist.id).songs else {
+            throw PlaybackIntentError.unreachable
+        }
+        try IntentPlayback.play(songs, shuffle: shuffle, context: .playlist(id: playlist.id))
+        return .result()
+    }
+}
+
+/// A playlist on the active server. Its id is the server's playlist id.
+struct PlaylistEntity: AppEntity {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Playlist"
+    static let defaultQuery = PlaylistQuery()
+
+    let id: String
+    let name: String
+    let songCount: Int?
+
+    var displayRepresentation: DisplayRepresentation {
+        if let songCount {
+            DisplayRepresentation(title: "\(name)", subtitle: "\(songCount) songs")
+        } else {
+            DisplayRepresentation(title: "\(name)")
+        }
+    }
+
+    init(_ playlist: Playlist) {
+        id = playlist.id
+        name = playlist.name
+        songCount = playlist.songCount
+    }
+}
+
+struct PlaylistQuery: EntityStringQuery {
+    @MainActor
+    private func all() async throws -> [PlaylistEntity] {
+        try IntentPlayback.prepare()
+        return try await SubsonicClient.shared.getPlaylists().map(PlaylistEntity.init)
+    }
+
+    func entities(for identifiers: [PlaylistEntity.ID]) async throws -> [PlaylistEntity] {
+        // One request for all of them.
+        let wanted = Set(identifiers)
+        return try await all().filter { wanted.contains($0.id) }
+    }
+
+    func entities(matching string: String) async throws -> [PlaylistEntity] {
+        try await all().filter { $0.name.localizedStandardContains(string) }
+    }
+
+    func suggestedEntities() async throws -> [PlaylistEntity] {
+        try await all()
+    }
+}
+
+struct EarsonicsShortcuts: AppShortcutsProvider {
+    static var appShortcuts: [AppShortcut] {
+        AppShortcut(intent: PlayFavouritesIntent(), phrases: [
+            "Play my favourites in \(.applicationName)",
+            "Play my favorites in \(.applicationName)",
+            "Shuffle my favourites in \(.applicationName)",
+        ], shortTitle: "Play Favourites", systemImageName: "heart.fill")
+        AppShortcut(intent: ShuffleLibraryIntent(), phrases: [
+            "Shuffle my music in \(.applicationName)",
+            "Shuffle \(.applicationName)",
+            "Play some music in \(.applicationName)",
+        ], shortTitle: "Shuffle My Music", systemImageName: "shuffle")
+        AppShortcut(intent: PlayPlaylistIntent(), phrases: [
+            "Play \(\.$playlist) in \(.applicationName)",
+            "Play my \(\.$playlist) playlist in \(.applicationName)",
+            "Play a playlist in \(.applicationName)",
+        ], shortTitle: "Play Playlist", systemImageName: "music.note.list")
+        AppShortcut(intent: PlayDownloadsIntent(), phrases: [
+            "Play my downloads in \(.applicationName)",
+            "Play my offline music in \(.applicationName)",
+        ], shortTitle: "Play Downloads", systemImageName: "arrow.down.circle.fill")
+    }
+}

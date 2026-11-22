@@ -93,6 +93,32 @@ final class QueuePersistenceUITests: RemoteTestCase {
         XCTAssertEqual(currentTitle, expectedTitle)
     }
 
+    /// A queue saved more recently by another device or app is offered when
+    /// the app becomes active and isn't playing; Continue plays it from there.
+    func testContinueFromAnotherDevice() async throws {
+        continueAfterFailure = true   // see RemoteTestCase.continueAfterFailure
+        let songs = try await DemoServerAPI.randomSongs(3)
+        XCTAssertEqual(songs.count, 3)
+        let ids = songs.compactMap { $0["id"] as? String }
+        let expectedTitle = try XCTUnwrap(songs[1]["title"] as? String)
+        try await DemoServerAPI.savePlayQueue(ids: ids, currentIndex: 1, positionMs: 30_000)
+
+        // Start fresh, so the launch itself doesn't restore it: the offer must.
+        app.launchArguments = ["-syncQueueWithServer", "YES", "-queueLaunchBehaviour", "startFresh"]
+        launchToHome(extraEnvironment: ["EARSONICS_UITEST_CLEAR_LOCAL_QUEUE": "1",
+                                        "EARSONICS_UITEST_CONTINUE_OFFERS": "1"])
+        let alert = app.alerts["Continue listening?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 15), "no offer to continue the other device's queue")
+        XCTAssertTrue(alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", expectedTitle)).count > 0,
+                      "the offer doesn't name the song")
+        // Continue is the first button, so it has focus.
+        press(.select)
+        XCTAssertTrue(waitForMiniPlayer(containing: "playing", timeout: 30),
+                      "Continue didn't start playing; mini player: \(miniPlayerValue)")
+        if currentTitle != expectedTitle { try await skipIfAnotherUserChangedTheQueue() }
+        XCTAssertEqual(currentTitle, expectedTitle)
+    }
+
     /// Reproduces a failure seen once: a queue restored from the server, then
     /// Play pressed on that same album's page (which resumes the restored
     /// queue rather than reloading the album).
@@ -129,7 +155,7 @@ final class QueuePersistenceUITests: RemoteTestCase {
 
     private func skipIfAnotherUserChanged(_ queue: [String: Any]) throws {
         let client = queue["changedBy"] as? String ?? "?"
-        if !["earsonics", "earsonicsUITests"].contains(client) {
+        if !["earsonics", "earsonics-iOS", "earsonicsUITests"].contains(client) {
             throw XCTSkip("another user of the public demo (client “\(client)”) replaced its queue mid-test")
         }
     }

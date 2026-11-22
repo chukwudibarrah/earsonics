@@ -1,11 +1,17 @@
 // earsonics-iOS/EarsonicsPhoneApp.swift
 import SwiftUI
+import AppIntents
 import EarsonicsCore
 
 /// The iPhone and iPad app. Shares the core (EarsonicsCore) and app state
 /// (SharedApp/) with the Apple TV app; its screens are its own.
 @main
 struct EarsonicsPhoneApp: App {
+    init() {
+        // Registers the Siri phrases (and the playlists they can name).
+        EarsonicsShortcuts.updateAppShortcutParameters()
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()

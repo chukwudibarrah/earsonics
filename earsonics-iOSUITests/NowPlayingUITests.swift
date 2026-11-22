@@ -164,7 +164,7 @@ final class NowPlayingUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 15), "the album's Play didn't become Pause")
         miniPlayer.tap()
 
-        let slider = app.sliders["Position"]
+        let slider = app.sliders["nowPlaying.position"]
         XCTAssertTrue(slider.waitForExistence(timeout: 10))
         func seconds() -> Double {
             let time = (slider.value as? String ?? "").components(separatedBy: " of ").first ?? ""
@@ -215,7 +215,7 @@ final class NowPlayingUITests: XCTestCase {
         miniPlayer.tap()
 
         // Near the end of the first song, then into the background.
-        let slider = app.sliders["Position"]
+        let slider = app.sliders["nowPlaying.position"]
         XCTAssertTrue(slider.waitForExistence(timeout: 10))
         slider.adjust(toNormalizedSliderPosition: 0.96)
         Thread.sleep(forTimeInterval: 2)
@@ -227,6 +227,91 @@ final class NowPlayingUITests: XCTestCase {
         XCTAssertTrue(miniPlayer.waitForExistence(timeout: 10))
         XCTAssertNotEqual(miniPlayer.label, firstSong, "the next song didn't start while in the background")
         XCTAssertTrue(app.buttons["Pause"].exists, "playback stopped while in the background")
+    }
+
+    /// A queue another device saved more recently is offered when the app
+    /// opens and isn't playing; Continue plays it from there.
+    @MainActor
+    func testContinueFromAnotherDevice() async throws {
+        continueAfterFailure = true
+        let saved = try await DemoServerAPI.snapshotQueue()
+        let songs = try await DemoServerAPI.randomSongs(3)
+        XCTAssertEqual(songs.count, 3)
+        let expectedTitle = try XCTUnwrap(songs[1]["title"] as? String)
+        try await DemoServerAPI.savePlayQueue(ids: songs.compactMap { $0["id"] as? String }, currentIndex: 1,
+                                              positionMs: 30_000)
+
+        let app = XCUIApplication()
+        app.launchEnvironment = [
+            "EARSONICS_UITEST_SERVER_URL": TestServer.details.url,
+            "EARSONICS_UITEST_USERNAME": TestServer.details.username,
+            "EARSONICS_UITEST_PASSWORD": TestServer.details.password,
+            "EARSONICS_UITEST_CLEAR_LOCAL_QUEUE": "1",
+            "EARSONICS_UITEST_CONTINUE_OFFERS": "1",
+        ]
+        app.launchArguments = ["-queueLaunchBehaviour", "startFresh", "-syncQueueWithServer", "YES"]
+        app.launch()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        if springboard.buttons["Not Now"].waitForExistence(timeout: 4) { springboard.buttons["Not Now"].tap() }
+
+        let continueButton = app.buttons["continueBanner.continue"]
+        XCTAssertTrue(continueButton.waitForExistence(timeout: 20), "no offer to continue the other device's queue")
+        XCTAssertTrue(app.staticTexts[expectedTitle].exists, "the offer doesn't name the song")
+        continueButton.tap()
+        let miniPlayer = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Now playing: \(expectedTitle)")).firstMatch
+        XCTAssertTrue(miniPlayer.waitForExistence(timeout: 20), "Continue didn't load the other device's song")
+        XCTAssertTrue(waitUntil(20) { app.buttons["Pause"].exists }, "Continue didn't start playing")
+        app.terminate()
+        try await DemoServerAPI.restoreQueue(saved)
+    }
+
+    /// Sleep timer, end of song: when the song finishes, playback stops with
+    /// the next song ready (paused), rather than carrying on.
+    @MainActor
+    func testSleepTimerStopsAtTheEndOfTheSong() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        addTeardownBlock { @MainActor in app.terminate() }
+        app.launchEnvironment = [
+            "EARSONICS_UITEST_SERVER_URL": TestServer.details.url,
+            "EARSONICS_UITEST_USERNAME": TestServer.details.username,
+            "EARSONICS_UITEST_PASSWORD": TestServer.details.password,
+            "EARSONICS_UITEST_CLEAR_LOCAL_QUEUE": "1",
+        ]
+        app.launchArguments = ["-queueLaunchBehaviour", "startFresh", "-syncQueueWithServer", "NO"]
+        app.launch()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        if springboard.buttons["Not Now"].waitForExistence(timeout: 4) { springboard.buttons["Not Now"].tap() }
+
+        let album = app.buttons.matching(identifier: "albumCard").firstMatch
+        XCTAssertTrue(album.waitForExistence(timeout: 20), "no albums on Home")
+        album.tap()
+        let play = app.buttons["Play"]
+        XCTAssertTrue(play.waitForExistence(timeout: 15))
+        let miniPlayer = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH 'Now playing:'")).firstMatch
+        play.tapToPlay(showing: miniPlayer)
+        XCTAssertTrue(miniPlayer.waitForExistence(timeout: 20), "no mini player")
+        let firstSong = miniPlayer.label
+        miniPlayer.tap()
+
+        // Sleep Timer › End of Song, from the ••• menu.
+        let more = app.buttons["nowPlaying.more"]
+        XCTAssertTrue(more.waitForExistence(timeout: 10))
+        more.tap()
+        app.buttons["Sleep Timer"].tap()
+        app.buttons["End of Song"].tap()
+        let timerStatus = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'End of song'")).firstMatch
+        XCTAssertTrue(timerStatus.waitForExistence(timeout: 5), "no sleep timer shown")
+
+        let slider = app.sliders["nowPlaying.position"]
+        slider.adjust(toNormalizedSliderPosition: 0.97)
+        let playPause = app.buttons["nowPlaying.playPause"]
+        XCTAssertTrue(waitUntil(40) { playPause.label == "Play" }, "playback didn't stop at the end of the song")
+        app.buttons["Close"].tap()
+        XCTAssertTrue(waitUntil(10) { miniPlayer.label != firstSong }, "the next song isn't ready")
+        XCTAssertFalse(timerStatus.exists, "the sleep timer didn't clear")
     }
 
     @MainActor

@@ -13,6 +13,9 @@ Planned for upcoming versions. Order and contents may change; suggestions are we
 - An artist's top songs, and song "radio".
 - Correct timing for synced lyrics that include an offset.
 - A Top Shelf extension on Apple TV showing recently played and newly added music.
+- Siri requests for any album, artist or song ("Play Blue Lines by Massive Attack in earsonics"), and the same shortcuts on Apple TV.
+- Home Screen widgets: recently played and favourites, with play buttons.
+- Handoff: pick up the song from a nearby device without opening the app first.
 
 ### Known issues
 

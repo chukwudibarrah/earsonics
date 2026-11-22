@@ -50,6 +50,8 @@ public final class AudioPlayerService: NSObject {
     /// Queue entry loaded on the standby deck while prewarming. A queue edit
     /// that changes which entry comes next invalidates the prewarm.
     @ObservationIgnored private var prewarmedEntryID: UUID?
+    /// The entry whose next song was last prepared (see `prepareNextSongIfDue`).
+    @ObservationIgnored private var lookAheadEntryID: UUID?
 
     // Telemetry for startup latency
     @ObservationIgnored private var lastStreamRequestTime: CFTimeInterval = 0
@@ -424,7 +426,7 @@ public final class AudioPlayerService: NSObject {
     /// noticeable, so the level waits for the next play.
     private func loudnessMeasured(songId: String, serverID: UUID) {
         guard normalizeVolume, transitionState != .crossfading, currentSong?.id == songId,
-              server?.id == serverID, currentTime < 20 else { return }
+              server?.id == serverID, currentTime < 30 else { return }
         rampVolume(to: getTargetVolume(for: currentSong), over: 1.5)
     }
 
@@ -452,7 +454,8 @@ public final class AudioPlayerService: NSObject {
     private func makePlayerItem(for song: Song, server srv: Server) -> AVPlayerItem? {
         // A downloaded copy plays first: it works offline and costs no data.
         if let downloaded = DownloadStore.shared.localFile(songId: song.id, serverID: srv.id) {
-            LoudnessStore.shared.measureIfNeeded(fileURL: downloaded, songId: song.id, serverID: srv.id)
+            LoudnessStore.shared.measureIfNeeded(fileURL: downloaded, songId: song.id, serverID: srv.id,
+                                                 urgent: song.id == currentSong?.id)
             return AVPlayerItem(url: downloaded)
         }
         // On mobile data or in Low Data Mode, the mobile-data quality.
@@ -469,7 +472,8 @@ public final class AudioPlayerService: NSObject {
             let cacheExt = AudioCache.fileExtension(quality: cacheQuality, songSuffix: song.suffix, contentType: song.contentType)
             if let cached = AudioCache.cachedFileURL(for: song.id, serverID: srv.id, quality: cacheQuality, fileExtension: cacheExt) {
                 // Songs cached before measuring existed, or measured since.
-                LoudnessStore.shared.measureIfNeeded(fileURL: cached, songId: song.id, serverID: srv.id)
+                LoudnessStore.shared.measureIfNeeded(fileURL: cached, songId: song.id, serverID: srv.id,
+                                                     urgent: song.id == currentSong?.id)
                 return AVPlayerItem(url: cached)
             }
         }
@@ -617,6 +621,7 @@ public final class AudioPlayerService: NSObject {
         }
 
         self.currentTime = time
+        prepareNextSongIfDue(at: time)
         if let dur = deck.currentItem?.duration, dur.isNumeric, dur.seconds > 0 {
             self.duration = dur.seconds
 
@@ -625,6 +630,16 @@ public final class AudioPlayerService: NSObject {
             // usual prewarm/crossfade carries straight on into it.
             if dur.seconds - time <= appCrossfadeDuration + Self.autoplayLeadTime { requestAutoplayIfNeeded() }
         }
+    }
+
+    /// A few seconds into a song, fetches and measures the next one (see
+    /// `LookAhead`), once per song.
+    private func prepareNextSongIfDue(at time: Double) {
+        guard normalizeVolume, isPlaying, time >= LookAhead.delay,
+              let current = playQueue.current, lookAheadEntryID != current.id,
+              let next = playQueue.next, let server else { return }
+        lookAheadEntryID = current.id
+        LookAhead.shared.prepare(next.song, server: server)
     }
 
     private func getAdaptivePrewarmBudget() -> Double {
@@ -637,7 +652,8 @@ public final class AudioPlayerService: NSObject {
     private func checkTransitionPhase(currentTime: Double, duration: Double) {
         // Repeat One loops the track with a seek when it ends (see
         // `handleItemDidFinish`); there's no different next track to prepare.
-        guard repeatMode != .one else { return }
+        // Nor when the sleep timer stops at the end of this song.
+        guard repeatMode != .one, sleepTimer != .endOfSong else { return }
 
         let fadeDuration = appCrossfadeDuration
         let prewarmBudget = getAdaptivePrewarmBudget()
@@ -1067,6 +1083,137 @@ public final class AudioPlayerService: NSObject {
         restore(snapshot, startPlaying: behaviour == .resumePlaying)
     }
 
+    // MARK: - Sleep timer
+
+    public enum SleepTimer: Equatable, Sendable {
+        case minutes(Int)
+        case endOfSong
+    }
+
+    /// The running sleep timer, if any.
+    public private(set) var sleepTimer: SleepTimer?
+    /// When a timed sleep timer fires.
+    public private(set) var sleepTimerEnds: Date?
+    @ObservationIgnored private var sleepTask: Task<Void, Never>?
+
+    /// Starts, changes or (with nil) cancels the sleep timer. A timed one
+    /// fades the music out over 10 seconds, then pauses; "end of song" stops
+    /// when the playing song finishes, with the next one ready.
+    public func setSleepTimer(_ timer: SleepTimer?) {
+        sleepTask?.cancel()
+        sleepTask = nil
+        sleepTimer = timer
+        sleepTimerEnds = nil
+        switch timer {
+        case .minutes(let minutes)?:
+            let seconds = Double(minutes * 60)
+            sleepTimerEnds = Date.now.addingTimeInterval(seconds)
+            sleepTask = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(seconds))
+                guard !Task.isCancelled else { return }
+                await self?.fadeOutForSleep()
+            }
+        case .endOfSong?:
+            // A transition already under way would carry on into the next song.
+            if transitionState == .prewarming { cancelPrewarm() }
+        case nil:
+            break
+        }
+    }
+
+    private func fadeOutForSleep() async {
+        let deck = activeDeck
+        let start = deck.volume
+        let steps = 40   // 10 seconds
+        for step in 1...steps {
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled, sleepTimer != nil else {
+                deck.volume = start
+                return
+            }
+            deck.volume = start * Float(steps - step) / Float(steps)
+        }
+        pause()
+        deck.volume = start
+        sleepTimer = nil
+        sleepTimerEnds = nil
+    }
+
+    /// The song ended with "end of song" set: stop, with the next song
+    /// loaded paused at its start, so Play carries on from there.
+    private func stopForSleepAtEndOfSong() {
+        sleepTimer = nil
+        sleepTimerEnds = nil
+        cancelPrewarm()
+        intendsToPlay = false
+        activeDeck.pause()
+        if playQueue.nextIndex != nil {
+            playQueue.moveToNext()
+            // Play rebuilds the players for the new song (see `play()`).
+            setItem(nil, on: activeDeck)
+            setItem(nil, on: standbyDeck)
+            currentTime = 0
+            duration = currentSong?.duration.map(Double.init) ?? 0
+        }
+        isPlaying = false
+        updateNowPlaying()
+    }
+
+    // MARK: - Continue from another device
+
+    /// A queue another device or app saved more recently, offered when this
+    /// app comes back and isn't playing.
+    public struct ContinueOffer: Identifiable, Sendable {
+        public let id: Date
+        public let snapshot: QueueSnapshot
+        public let song: Song
+        /// e.g. "your Apple TV".
+        public let deviceName: String
+    }
+
+    @ObservationIgnored private var offeredRemoteChange: Date?
+
+    /// Checks the server for a queue to continue (see
+    /// `QueueRestore.shouldOffer`). Nil while playing, with sync off, or when
+    /// there's nothing new.
+    public func continueOffer() async -> ContinueOffer? {
+        #if DEBUG
+        // UI tests share one server, so another test's saved queue would pop
+        // up mid-test. Only tests of this feature turn it on.
+        let env = ProcessInfo.processInfo.environment
+        if env["EARSONICS_UITEST_SERVER_URL"] != nil, env["EARSONICS_UITEST_CONTINUE_OFFERS"] != "1" { return nil }
+        #endif
+        guard PlaybackPreferences.syncQueueWithServer, !isPlaying, let srv = server,
+              let remote = try? await SubsonicClient.shared.getPlayQueue(server: srv) else { return nil }
+        // Playback may have started, or the server changed, meanwhile.
+        guard !isPlaying, server?.id == srv.id,
+              QueueRestore.shouldOffer(remote: remote,
+                                       localSavedAt: LocalQueueStore.load(serverID: srv.id)?.savedAt,
+                                       currentSongID: currentSong?.id, currentPosition: currentPosition,
+                                       alreadyOffered: offeredRemoteChange),
+              let changed = remote.changed else { return nil }
+        offeredRemoteChange = changed
+        let snapshot = QueueSnapshot(
+            queue: PlayQueue(entries: remote.songs.map { QueueEntry(song: $0) }, currentIndex: remote.currentIndex,
+                             repeatMode: repeatMode, context: .mix),
+            position: remote.position, savedAt: changed)
+        return ContinueOffer(id: changed, snapshot: snapshot, song: remote.songs[remote.currentIndex],
+                             deviceName: SubsonicClient.deviceName(forClient: remote.changedBy))
+    }
+
+    /// Plays the other device's queue from where it was.
+    public func accept(_ offer: ContinueOffer) {
+        // Drop whatever is loaded, so playing starts the restored queue at
+        // its saved position rather than resuming the old song.
+        resetTransition()
+        deckA.pause()
+        setItem(nil, on: deckA)
+        deckB.pause()
+        setItem(nil, on: deckB)
+        activeDeck = deckA
+        restore(offer.snapshot, startPlaying: true)
+    }
+
     /// Loads a saved queue without starting a stream; the first play picks
     /// up at the saved position (see `rebuildPlayerItems`).
     public func restore(_ snapshot: QueueSnapshot, startPlaying: Bool) {
@@ -1206,6 +1353,11 @@ public final class AudioPlayerService: NSObject {
     // MARK: - Item finished / failed
     private func handleItemDidFinish(_ item: AVPlayerItem) {
         guard item === activeDeck.currentItem else { return }
+
+        if sleepTimer == .endOfSong {
+            stopForSleepAtEndOfSong()
+            return
+        }
 
         if repeatMode == .one {
             seek(to: 0)

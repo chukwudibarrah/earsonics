@@ -53,15 +53,22 @@ struct StarredView: View {
                                 ScrollView {
                                     VStack(alignment: .leading, spacing: 20) {
                                         HStack(spacing: 16) {
+                                            let isThisPlaying = PlaySource.shared.isPlaying(context: nil, source: "favourites")
                                             Button {
-                                                appState.player.load(songs: starredSongs, startIndex: 0, shuffle: false)
+                                                if isThisPlaying {
+                                                    appState.player.togglePlayPause()
+                                                } else {
+                                                    appState.player.load(songs: starredSongs, startIndex: 0, shuffle: false)
+                                                    PlaySource.shared.record("favourites")
+                                                }
                                             } label: {
-                                                Label("Play all", systemImage: "play.fill")
+                                                PlayToggleLabel(isThisPlaying: isThisPlaying, title: "Play all")
                                             }
                                             Button {
                                                 appState.player.load(songs: starredSongs,
                                                                      startIndex: Int.random(in: starredSongs.indices),
                                                                      shuffle: true)
+                                                PlaySource.shared.record("favourites")
                                             } label: {
                                                 Label("Shuffle play", systemImage: "shuffle")
                                             }
@@ -71,7 +78,7 @@ struct StarredView: View {
 
                                         LazyVStack(spacing: 2) {
                                             ForEach(Array(starredSongs.enumerated()), id: \.element.id) { idx, song in
-                                                SongRow(song: song, index: idx, contextSongs: starredSongs, playlists: playlists, showTrackNumber: false)
+                                                SongRow(song: song, index: idx, contextSongs: starredSongs, playlists: playlists, showTrackNumber: false, source: "favourites")
                                             }
                                         }
                                         .padding(.horizontal, AppLayout.horizontalPadding)

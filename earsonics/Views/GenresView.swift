@@ -153,10 +153,15 @@ struct GenreDetailView: View {
                     Text(genre.value).font(.largeTitle).bold()
                     Text(GenreTile.counts(genre)).foregroundColor(.secondary)
                     HStack(spacing: 20) {
+                        let isThisPlaying = PlaySource.shared.isPlaying(context: .genre(name: genre.value))
                         Button {
-                            Task { await play(shuffle: false) }
+                            if isThisPlaying {
+                                AudioPlayerService.shared.togglePlayPause()
+                            } else {
+                                Task { await play(shuffle: false) }
+                            }
                         } label: {
-                            Label("Play", systemImage: "play.fill")
+                            PlayToggleLabel(isThisPlaying: isThisPlaying)
                         }
                         Button {
                             Task { await play(shuffle: true) }

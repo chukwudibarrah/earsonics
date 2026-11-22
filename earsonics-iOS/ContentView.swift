@@ -1,5 +1,6 @@
 // earsonics-iOS/ContentView.swift
 import SwiftUI
+import AppIntents
 import EarsonicsCore
 
 /// The app's tabs. Library is always a tab (its hub page lists the
@@ -41,6 +42,9 @@ private struct MainTabs: View {
     @State private var libraryPath: [Route] = []
     @State private var settingsPath = NavigationPath()
     @State private var showsNowPlaying = false
+    @State private var cardHeight: CGFloat = 0
+    @State private var continueOffer: AudioPlayerService.ContinueOffer?
+    @Environment(\.scenePhase) private var scenePhase
     @State private var searchQuery = ""
     @Namespace private var nowPlayingZoom
 
@@ -77,6 +81,8 @@ private struct MainTabs: View {
             }
         }
         .tabViewStyle(.sidebarAdaptable)
+        // "Go to Album" and the like from the mini player's menu.
+        .environment(\.openRoute) { route in open(route) }
         // On the tab view, so the field belongs to the Search tab: in the
         // tab bar on iPhone, at the top on iPad. (Inside the tab's own
         // stack it hid under the navigation bar until pulled down.)
@@ -84,26 +90,83 @@ private struct MainTabs: View {
         // Choosing Search opens the field, ready to type.
         .tabViewSearchActivation(.searchTabSelection)
         .tabBarMinimizeBehavior(.onScrollDown)
-        .tabViewBottomAccessory(isEnabled: player.currentSong != nil) {
+        // A narrow window has the system mini player above the tab bar; a
+        // wide one a floating card in the corner, rather than a bar across
+        // the whole width.
+        .tabViewBottomAccessory(isEnabled: player.currentSong != nil && !isWide) {
             MiniPlayer { showsNowPlaying = true }
                 .matchedTransitionSource(id: "nowPlaying", in: nowPlayingZoom)
         }
+        .overlay(alignment: .bottomTrailing) {
+            if isWide, player.currentSong != nil {
+                PlayerCard { showsNowPlaying = true }
+                    .matchedTransitionSource(id: "nowPlaying", in: nowPlayingZoom)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeight = $0 }
+                    .padding(24)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        // Lets the end of every page scroll clear of the card.
+        .contentMargins(.bottom, isWide && player.currentSong != nil ? cardHeight + 32 : 0, for: .scrollContent)
         .fullScreenCover(isPresented: $showsNowPlaying) {
             NowPlayingView()
+                .environment(\.openRoute) { route in open(route) }
                 .navigationTransition(.zoom(sourceID: "nowPlaying", in: nowPlayingZoom))
         }
         // Folding an iPhone Duo or narrowing an iPad window removes the
         // sidebar shortcuts: keep the person on the same part of the library
         // by opening it inside the Library tab.
+        // Back in the app and not playing: offer what another device was
+        // playing, if it's newer (see `AudioPlayerService.continueOffer`).
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            try? await Task.sleep(for: .seconds(1.5))   // let a launch restore finish first
+            guard !Task.isCancelled, let offer = await player.continueOffer() else { return }
+            withAnimation(.snappy) { continueOffer = offer }
+        }
+        .overlay(alignment: .top) {
+            if let offer = continueOffer {
+                ContinueBanner(offer: offer) {
+                    player.accept(offer)
+                    withAnimation(.snappy) { continueOffer = nil }
+                } dismiss: {
+                    withAnimation(.snappy) { continueOffer = nil }
+                }
+                .padding(.top, 8)
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .onChange(of: player.isPlaying) { _, playing in
+            if playing { withAnimation(.snappy) { continueOffer = nil } }
+        }
         // Picks up downloads left unfinished when the app was last closed.
         .task(id: appState.activeServerID) {
             if let server = appState.serverStore.activeServer { await DownloadStore.shared.resumePending(server: server) }
+            // Siri can name this server's playlists.
+            await LibraryStore.shared.loadPlaylists()
+            EarsonicsShortcuts.updateAppShortcutParameters()
         }
         .onChange(of: isWide) { _, wide in
             if !wide, case .section(let section) = selection {
                 libraryPath = [.section(section)]
                 selection = .library
             }
+        }
+    }
+}
+
+extension MainTabs {
+    /// Opens a page from Now Playing: closes it, then pushes the page in the
+    /// current tab (the Library tab from Settings or a sidebar section).
+    func open(_ route: Route) {
+        showsNowPlaying = false
+        switch selection {
+        case .home:    homePath.append(route)
+        case .search:  searchPath.append(route)
+        case .library: libraryPath.append(route)
+        case .settings, .section:
+            selection = .library
+            libraryPath = [route]
         }
     }
 }
@@ -127,6 +190,11 @@ struct MiniPlayer: View {
                     }
                 }
                 Spacer(minLength: 4)
+                if placement != .inline {
+                    // Restarts the song, or goes back one if it's just begun.
+                    Button("Previous", systemImage: "backward.fill") { player.skipPrevious() }
+                        .font(.title3)
+                }
                 Button(player.isPlaying ? "Pause" : "Play", systemImage: player.isPlaying ? "pause.fill" : "play.fill") {
                     player.togglePlayPause()
                 }
@@ -144,6 +212,8 @@ struct MiniPlayer: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Now playing: \(song.title), \(song.artist ?? "")")
             .accessibilityAction(named: "Open Now Playing", open)
+            // Touch and hold for the rest: favourite, playlists, shuffle, repeat.
+            .contextMenu { NowPlayingMenu(song: song) }
         }
     }
 }
