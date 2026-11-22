@@ -29,7 +29,7 @@ struct SettingsView: View {
         NavigationStack(path: $navPath) {
             Form {
                 // Server management section
-                Section(header: Text("Servers").font(.headline)) {
+                Section(header: TVSectionHeader(title: "Servers", subtitle: "Your music server and its connection").textCase(nil)) {
                     // The active server and its connection status share this
                     // row: a status row of its own looked selectable.
                     NavigationLink(value: SettingsRoute.servers) {
@@ -64,7 +64,7 @@ struct SettingsView: View {
                 .padding()
 
                 // Playback section
-                Section(header: Text("Playback").font(.headline)) {
+                Section(header: TVSectionHeader(title: "Playback", subtitle: "Quality, transitions and volume").textCase(nil)) {
                     SettingsChoiceRow(choice: .quality)
                     SettingsNote("Controls both live streaming and cached copies, so a replayed track matches its first play. Lower qualities are transcoded by the server and use less space.")
                     HStack {
@@ -107,7 +107,8 @@ struct SettingsView: View {
                     .padding()
 
                 // Appearance section
-                Section(header: Text("Appearance").font(.headline)) {
+                Section(header: TVSectionHeader(title: "Appearance", subtitle: "Theme and highlight colour").textCase(nil)) {
+                    SettingsChoiceRow(choice: .appearance)
                     VStack(alignment: .leading, spacing: 14) {
                         Text("Highlight colour")
                         HStack(spacing: 28) {
@@ -126,7 +127,7 @@ struct SettingsView: View {
                 .padding()
 
                 // Storage section
-                Section(header: Text("Storage").font(.headline)) {
+                Section(header: TVSectionHeader(title: "Storage", subtitle: "Cached music and artwork").textCase(nil)) {
                     Toggle(isOn: $audioCacheEnabled) {
                         Text("Cache played songs")
                     }
@@ -183,7 +184,7 @@ struct SettingsView: View {
                 .padding()
 
                 // About section
-                Section(header: Text("About").font(.headline)) {
+                Section(header: TVSectionHeader(title: "About", subtitle: "Ratings, support and the source code").textCase(nil)) {
                     // tvOS has no in-app review prompt (StoreKit's
                     // requestReview isn't available), and App Store rules
                     // don't allow custom review pop-ups, so this is a QR
@@ -347,7 +348,7 @@ struct QueueSettingsSection: View {
                 Text("Sync queue with server")
             }
         } header: {
-            Text("Queue").font(.headline)
+            TVSectionHeader(title: "Queue", subtitle: "What plays next and what’s kept").textCase(nil)
         } footer: {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Albums include an artist’s “Play all”; mixes are Home shelves, Favourites, Tracks and Search. Songs added when a queue ends are marked “Autoplay” in the queue.")
@@ -372,6 +373,7 @@ enum SettingsChoice: Hashable {
     case afterPlaylist
     case launch
     case normalisation
+    case appearance
 
     var title: String {
         switch self {
@@ -380,6 +382,7 @@ enum SettingsChoice: Hashable {
         case .afterPlaylist: return "When a playlist or mix ends"
         case .launch:        return "On launch"
         case .normalisation: return "Balance volume"
+        case .appearance:    return "Theme"
         }
     }
 
@@ -391,6 +394,7 @@ enum SettingsChoice: Hashable {
         case .afterPlaylist: return PlaybackPreferences.afterPlaylistKey
         case .launch:        return PlaybackPreferences.launchBehaviourKey
         case .normalisation: return VolumeNormalisation.modeKey
+        case .appearance:    return AppearanceChoice.key
         }
     }
 
@@ -401,6 +405,7 @@ enum SettingsChoice: Hashable {
         case .afterPlaylist: return QueueContinuation.defaultAfterPlaylist.rawValue
         case .launch:        return QueueLaunchBehaviour.restorePaused.rawValue
         case .normalisation: return VolumeNormalisation.Mode.track.rawValue
+        case .appearance:    return AppearanceChoice.defaultValue.rawValue
         }
     }
 
@@ -415,6 +420,9 @@ enum SettingsChoice: Hashable {
             return QueueLaunchBehaviour.allCases.map { ($0.rawValue, $0.displayName) }
         case .normalisation:
             return VolumeNormalisation.Mode.allCases.map { ($0.rawValue, $0.displayName) }
+        case .appearance:
+            // Dark first: the app's look is designed around it.
+            return [AppearanceChoice.dark, .light, .system].map { ($0.rawValue, $0.displayName) }
         }
     }
 

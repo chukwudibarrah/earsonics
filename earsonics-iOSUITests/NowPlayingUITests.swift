@@ -181,6 +181,54 @@ final class NowPlayingUITests: XCTestCase {
         XCTAssertTrue(waitUntil(30) { seconds() >= landed + 3 }, "the song didn't carry on from the new position")
     }
 
+    /// With the app in the background (a locked phone, CarPlay), the next
+    /// song still starts when one ends. The crossfade ran on a display link,
+    /// which stops in the background: the next song started silent and the
+    /// queue never moved on.
+    @MainActor
+    func testNextSongPlaysInTheBackground() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        addTeardownBlock { @MainActor in app.terminate() }
+        app.launchEnvironment = [
+            "EARSONICS_UITEST_SERVER_URL": TestServer.details.url,
+            "EARSONICS_UITEST_USERNAME": TestServer.details.username,
+            "EARSONICS_UITEST_PASSWORD": TestServer.details.password,
+            "EARSONICS_UITEST_CLEAR_LOCAL_QUEUE": "1",
+        ]
+        app.launchArguments = ["-queueLaunchBehaviour", "startFresh", "-syncQueueWithServer", "NO"]
+        app.launch()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        if springboard.buttons["Not Now"].waitForExistence(timeout: 4) { springboard.buttons["Not Now"].tap() }
+
+        let album = app.buttons.matching(identifier: "albumCard").firstMatch
+        XCTAssertTrue(album.waitForExistence(timeout: 20), "no albums on Home")
+        album.tap()
+        let play = app.buttons["Play"]
+        XCTAssertTrue(play.waitForExistence(timeout: 15))
+        XCTAssertTrue(waitUntil(15) { play.isEnabled }, "the album's songs didn't load")
+        let miniPlayer = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH 'Now playing:'")).firstMatch
+        play.tapToPlay(showing: miniPlayer)
+        XCTAssertTrue(miniPlayer.waitForExistence(timeout: 20), "no mini player")
+        let firstSong = miniPlayer.label
+        miniPlayer.tap()
+
+        // Near the end of the first song, then into the background.
+        let slider = app.sliders["Position"]
+        XCTAssertTrue(slider.waitForExistence(timeout: 10))
+        slider.adjust(toNormalizedSliderPosition: 0.96)
+        Thread.sleep(forTimeInterval: 2)
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 25)
+        app.activate()
+
+        app.buttons["Close"].tap()
+        XCTAssertTrue(miniPlayer.waitForExistence(timeout: 10))
+        XCTAssertNotEqual(miniPlayer.label, firstSong, "the next song didn't start while in the background")
+        XCTAssertTrue(app.buttons["Pause"].exists, "playback stopped while in the background")
+    }
+
     @MainActor
     private func waitUntil(_ timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)

@@ -35,6 +35,9 @@ struct SongsView: View {
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
+                        TVPageHeader(title: "Tracks", subtitle: "Every track in your library")
+                            .padding(.horizontal, AppLayout.horizontalPadding)
+                            .padding(.bottom, 10)
                         HStack(spacing: 16) {
                             Button {
                                 appState.player.load(songs: vm.songs, startIndex: 0, shuffle: false)

@@ -10,10 +10,12 @@ import EarsonicsCore
 
 @main
 struct earsonicsApp: App {
+    @AppStorage(AppearanceChoice.key) private var appearance = AppearanceChoice.defaultValue
+
     var body: some Scene {
         WindowGroup {
             ContentView()
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(appearance.colorScheme)
         }
     }
 }
