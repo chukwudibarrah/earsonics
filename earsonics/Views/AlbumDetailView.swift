@@ -228,7 +228,11 @@ struct SongRow: View {
         LibraryStore.shared.isStarred(.song, id: song.id, fetched: song.starred)
     }
 
-    init(song: Song, index: Int, contextSongs: [Song] = [], playContext: PlayContext = .mix, playlists: [Playlist] = [], showTrackNumber: Bool = true, onRemove: (() -> Void)? = nil) {
+    /// For a mix page (Tracks, Favourites), its name: see `PlaySource`.
+    var source: String? = nil
+
+    init(song: Song, index: Int, contextSongs: [Song] = [], playContext: PlayContext = .mix, playlists: [Playlist] = [], showTrackNumber: Bool = true, source: String? = nil, onRemove: (() -> Void)? = nil) {
+        self.source = source
         self.song = song
         self.index = index
         self.contextSongs = contextSongs
@@ -249,6 +253,7 @@ struct SongRow: View {
         } else {
             Button {
                 appState.player.load(songs: contextSongs, startIndex: index, context: playContext)
+                PlaySource.shared.record(source)
             } label: {
                 rowContent
             }

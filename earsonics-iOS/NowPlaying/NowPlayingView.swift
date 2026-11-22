@@ -82,15 +82,21 @@ struct NowPlayingView: View {
                 .font(.title3.weight(.semibold))
                 .frame(width: 44, height: 44)
             Spacer()
-            Text("Now Playing").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+            VStack(spacing: 2) {
+                Text("Now Playing").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                SleepTimerStatus()
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tint)
+            }
             Spacer()
             if let song = player.currentSong {
                 Menu {
-                    SongMenu(song: song)
+                    NowPlayingMenu(song: song)
                 } label: {
                     Image(systemName: "ellipsis").font(.title3.weight(.semibold)).frame(width: 44, height: 44)
                 }
                 .accessibilityLabel("More")
+                .accessibilityIdentifier("nowPlaying.more")
             }
         }
         .buttonStyle(.plain)
@@ -103,10 +109,13 @@ struct NowPlayingView: View {
                     Text(song.title).font(.title2.bold()).lineLimit(1)
                     Text(song.artist ?? "").font(.title3).foregroundStyle(.secondary).lineLimit(1)
                 }
-                Spacer()
-                FavouriteButton(song: song)
+                Spacer(minLength: 12)
+                HStack(spacing: 18) {
+                    AddToPlaylistButton(song: song)
+                    FavouriteButton(song: song)
+                }
             }
-            Scrubber()
+            Scrubber(identifier: "nowPlaying.position")
             TransportControls()
             HStack {
                 panelButton(.lyrics, symbol: "quote.bubble", label: "Lyrics")
@@ -132,6 +141,7 @@ struct NowPlayingView: View {
                     Text(song.artist ?? "").font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 8)
+                FavouriteButton(song: song, font: .title3)
                 Button("Previous", systemImage: "backward.fill") { player.skipPrevious() }
                     .font(.title3)
                     .accessibilityIdentifier("nowPlaying.previous")
@@ -147,7 +157,7 @@ struct NowPlayingView: View {
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.plain)
-            Scrubber()
+            Scrubber(identifier: "nowPlaying.position")
             HStack {
                 panelButton(.lyrics, symbol: "quote.bubble", label: "Lyrics")
                 Spacer()
@@ -194,119 +204,6 @@ private struct NowPlayingBackground: View {
             LinearGradient(colors: [.black.opacity(0.2), .black.opacity(0.75)], startPoint: .top, endPoint: .bottom)
         }
         .ignoresSafeArea()
-    }
-}
-
-/// Elapsed and remaining time with a draggable position.
-private struct Scrubber: View {
-    private let player = AudioPlayerService.shared
-    @State private var dragValue: Double?
-    @State private var settle: Task<Void, Never>?
-
-    var body: some View {
-        let total = max(player.duration, 1)
-        let current = dragValue ?? player.currentTime
-        VStack(spacing: 4) {
-            Slider(value: Binding(get: { min(current, total) }, set: drag), in: 0...total) { editing in
-                if !editing, let value = dragValue { commit(value) }
-            }
-            .accessibilityLabel("Position")
-            .accessibilityValue("\(Self.time(current)) of \(Self.time(total))")
-            HStack {
-                Text(Self.time(current))
-                Spacer()
-                Text("-" + Self.time(max(total - current, 0)))
-            }
-            .font(.caption.monospacedDigit())
-            .foregroundStyle(.secondary)
-        }
-    }
-
-    /// The slider doesn't always report the end of a drag, so a seek also
-    /// happens once the thumb has rested for a moment.
-    private func drag(to value: Double) {
-        dragValue = value
-        settle?.cancel()
-        settle = Task {
-            try? await Task.sleep(for: .milliseconds(350))
-            guard !Task.isCancelled else { return }
-            commit(value)
-        }
-    }
-
-    private func commit(_ value: Double) {
-        settle?.cancel()
-        player.seek(to: value)
-        // Keep showing where it was dragged until playback gets there: a
-        // song that's still streaming takes a moment to reach a later spot,
-        // and the thumb shouldn't jump back meanwhile.
-        settle = Task {
-            // Converted (MP3) streams can only seek as far as they've
-            // downloaded, so a long jump can take a while.
-            let deadline = Date.now.addingTimeInterval(30)
-            repeat {
-                try? await Task.sleep(for: .milliseconds(250))
-                guard !Task.isCancelled else { return }
-            } while abs(player.currentTime - value) > 2 && Date.now < deadline
-            dragValue = nil
-        }
-    }
-
-    static func time(_ seconds: Double) -> String {
-        let s = Int(seconds.rounded(.down))
-        return String(format: "%d:%02d", s / 60, s % 60)
-    }
-}
-
-/// Shuffle, previous, play/pause, next and repeat.
-private struct TransportControls: View {
-    private let player = AudioPlayerService.shared
-
-    var body: some View {
-        HStack {
-            Button("Shuffle", systemImage: "shuffle") { player.toggleShuffle() }
-                .foregroundStyle(player.isShuffled ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                .accessibilityValue(player.isShuffled ? "On" : "Off")
-            Spacer()
-            Button("Previous", systemImage: "backward.fill") { player.skipPrevious() }
-                .font(.title)
-                .accessibilityIdentifier("nowPlaying.previous")
-            Spacer()
-            Button(player.isPlaying ? "Pause" : "Play", systemImage: player.isPlaying ? "pause.circle.fill" : "play.circle.fill") {
-                player.togglePlayPause()
-            }
-            .font(.system(size: 72))
-            .contentTransition(.symbolEffect(.replace))
-            .accessibilityIdentifier("nowPlaying.playPause")
-            Spacer()
-            Button("Next", systemImage: "forward.fill") { player.skipNext() }
-                .font(.title)
-                .accessibilityIdentifier("nowPlaying.next")
-            Spacer()
-            Button("Repeat", systemImage: player.repeatMode == .one ? "repeat.1" : "repeat") { player.cycleRepeat() }
-                .foregroundStyle(player.repeatMode == .off ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint))
-                .accessibilityValue(player.repeatMode == .off ? "Off" : player.repeatMode == .all ? "All" : "One")
-        }
-        .labelStyle(.iconOnly)
-        .buttonStyle(.plain)
-        .font(.title3)
-    }
-}
-
-/// The heart for the playing song.
-private struct FavouriteButton: View {
-    let song: Song
-    private var isStarred: Bool { LibraryStore.shared.isStarred(.song, id: song.id, fetched: song.starred) }
-
-    var body: some View {
-        Button(isStarred ? "Remove from Favourites" : "Add to Favourites", systemImage: isStarred ? "heart.fill" : "heart") {
-            Task { await LibraryStore.shared.toggleStar(.song, id: song.id, isStarred: isStarred) }
-        }
-        .labelStyle(.iconOnly)
-        .font(.title2)
-        .foregroundStyle(isStarred ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-        .buttonStyle(.plain)
-        .contentTransition(.symbolEffect(.replace))
     }
 }
 

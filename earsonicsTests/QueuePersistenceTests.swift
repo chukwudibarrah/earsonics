@@ -207,3 +207,62 @@ struct PlayerRestoreTests {
         #expect(player.currentTime == 0)
     }
 }
+
+/// Offering to continue a queue saved on another device.
+@Suite("Continue from another device")
+struct ContinueFromAnotherDeviceTests {
+    let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+
+    /// Playing "r3" (index 2) at 12.5 seconds.
+    private func remote(changed: Date?, by client: String? = "Feishin") -> SubsonicClient.RemotePlayQueue {
+        .init(songs: ["r1", "r2", "r3"].map { makeSong($0) }, currentIndex: 2, position: 12.5,
+              changed: changed, changedBy: client)
+    }
+
+    @Test func aNewerQueueFromAnotherDeviceIsOffered() {
+        #expect(QueueRestore.shouldOffer(remote: remote(changed: t0 + 60), localSavedAt: t0,
+                                         currentSongID: "a", currentPosition: 0, alreadyOffered: nil,
+                                         clientName: "earsonics-iOS"))
+    }
+
+    @Test func thisDevicesOwnSaveIsNot() {
+        #expect(!QueueRestore.shouldOffer(remote: remote(changed: t0 + 60, by: "earsonics-iOS"), localSavedAt: t0,
+                                          currentSongID: "a", currentPosition: 0, alreadyOffered: nil,
+                                          clientName: "earsonics-iOS"))
+    }
+
+    @Test func anOlderQueueIsNot() {
+        #expect(!QueueRestore.shouldOffer(remote: remote(changed: t0 - 60), localSavedAt: t0,
+                                          currentSongID: "a", currentPosition: 0, alreadyOffered: nil,
+                                          clientName: "earsonics-iOS"))
+    }
+
+    @Test func theSamePlaceIsNot() {
+        // Same song, within half a minute: nothing to continue.
+        #expect(!QueueRestore.shouldOffer(remote: remote(changed: t0 + 60), localSavedAt: t0,
+                                          currentSongID: "r3", currentPosition: 20, alreadyOffered: nil,
+                                          clientName: "earsonics-iOS"))
+        // Same song, much further on: worth offering.
+        #expect(QueueRestore.shouldOffer(remote: remote(changed: t0 + 60), localSavedAt: t0,
+                                         currentSongID: "r3", currentPosition: 200, alreadyOffered: nil,
+                                         clientName: "earsonics-iOS"))
+    }
+
+    @Test func anOfferIsMadeOnce() {
+        #expect(!QueueRestore.shouldOffer(remote: remote(changed: t0 + 60), localSavedAt: t0,
+                                          currentSongID: "a", currentPosition: 0, alreadyOffered: t0 + 60,
+                                          clientName: "earsonics-iOS"))
+    }
+
+    @Test func nothingSavedHereYetStillOffers() {
+        #expect(QueueRestore.shouldOffer(remote: remote(changed: t0), localSavedAt: nil,
+                                         currentSongID: nil, currentPosition: 0, alreadyOffered: nil,
+                                         clientName: "earsonics-iOS"))
+    }
+
+    @Test func devicesHaveNames() {
+        #expect(SubsonicClient.deviceName(forClient: "earsonics") == "your Apple TV")
+        #expect(SubsonicClient.deviceName(forClient: "earsonics-iOS") == "your iPhone or iPad")
+        #expect(SubsonicClient.deviceName(forClient: "Feishin") == "Feishin")
+    }
+}

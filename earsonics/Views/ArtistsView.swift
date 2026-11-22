@@ -174,13 +174,18 @@ struct ArtistDetailView: View {
                                 Text("\(count) albums").foregroundColor(.secondary)
                             }
                             HStack(spacing: 20) {
+                                let isThisPlaying = PlaySource.shared.isPlaying(context: .artist(id: artist.id))
                                 Button {
-                                    playOrShuffleArtistDiscography(shuffle: false)
+                                    if isThisPlaying {
+                                        appState.player.togglePlayPause()
+                                    } else {
+                                        playOrShuffleArtistDiscography(shuffle: false)
+                                    }
                                 } label: {
                                     if isFetchingTracks {
                                         ProgressView().controlSize(.small)
                                     } else {
-                                        Label("Play all", systemImage: "play.fill")
+                                        PlayToggleLabel(isThisPlaying: isThisPlaying, title: "Play all")
                                     }
                                 }
                                 .disabled(isFetchingTracks)

@@ -43,6 +43,7 @@ final class CarPlayLibrary: NSObject, CPNowPlayingTemplateObserver, CPInterfaceC
     private let home = CPListTemplate(title: "Home", sections: [])
     private let library = CPListTemplate(title: "Library", sections: [])
     private var loadTask: Task<Void, Never>?
+    private var buttonsTask: Task<Void, Never>?
     /// When Home last loaded, and whether it reached the server.
     private var homeLoaded: (at: Date, server: UUID?, reachedServer: Bool)?
 
@@ -67,6 +68,16 @@ final class CarPlayLibrary: NSObject, CPNowPlayingTemplateObserver, CPInterfaceC
         nowPlaying.upNextTitle = "Queue"
         nowPlaying.add(self)
         interfaceController?.delegate = self
+        // Shuffle, repeat and a heart under the transport, kept in step with
+        // the song playing and whether it's a favourite.
+        buttonsTask = Task { [weak self] in
+            guard let self else { return }
+            for await _ in Observations({ [player] in
+                (player.currentSong?.id, Self.isStarred(player.currentSong), player.isShuffled, player.repeatMode)
+            }) {
+                self.updateNowPlayingButtons()
+            }
+        }
         loadTask = Task { await loadHome() }
     }
 
@@ -85,6 +96,7 @@ final class CarPlayLibrary: NSObject, CPNowPlayingTemplateObserver, CPInterfaceC
 
     func stop() {
         loadTask?.cancel()
+        buttonsTask?.cancel()
         CPNowPlayingTemplate.shared.remove(self)
     }
 
@@ -372,6 +384,23 @@ final class CarPlayLibrary: NSObject, CPNowPlayingTemplateObserver, CPInterfaceC
     private func showNowPlaying() {
         guard let interfaceController, interfaceController.topTemplate !== CPNowPlayingTemplate.shared else { return }
         interfaceController.pushTemplate(CPNowPlayingTemplate.shared, animated: true, completion: nil)
+    }
+
+    private static func isStarred(_ song: Song?) -> Bool {
+        guard let song else { return false }
+        return LibraryStore.shared.isStarred(.song, id: song.id, fetched: song.starred)
+    }
+
+    private func updateNowPlayingButtons() {
+        let shuffle = CPNowPlayingShuffleButton { [weak self] _ in self?.player.toggleShuffle() }
+        let repeatButton = CPNowPlayingRepeatButton { [weak self] _ in self?.player.cycleRepeat() }
+        let starred = Self.isStarred(player.currentSong)
+        let heart = CPNowPlayingImageButton(image: UIImage(systemName: starred ? "heart.fill" : "heart") ?? UIImage()) {
+            [weak self] _ in
+            guard let song = self?.player.currentSong else { return }
+            Task { await LibraryStore.shared.toggleStar(.song, id: song.id, isStarred: starred) }
+        }
+        CPNowPlayingTemplate.shared.updateNowPlayingButtons([shuffle, repeatButton, heart])
     }
 
     /// The Now Playing screen's Queue button: what plays after this song.

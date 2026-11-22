@@ -185,7 +185,7 @@ public final class LoudnessStore {
 
     private let fileURL: URL?
     private var measurements: [String: LoudnessMeasurement] = [:]
-    private var pending: [(key: String, songId: String, serverID: UUID, file: URL)] = []
+    private var pending: [(key: String, songId: String, serverID: UUID, file: URL, urgent: Bool, deleteAfterwards: Bool)] = []
     private var queued: Set<String> = []
     /// Files that couldn't be measured this session, so they aren't retried
     /// on every play.
@@ -206,20 +206,40 @@ public final class LoudnessStore {
     }
 
     /// Queues a song's cached file for measuring, unless it's already
-    /// measured, queued, or failed this session.
-    public func measureIfNeeded(fileURL file: URL, songId: String, serverID: UUID) {
+    /// measured, queued, or failed this session. `urgent` (the song playing
+    /// now) goes to the front of the queue and runs at a higher priority, so
+    /// its level can still be corrected early in the song.
+    /// `deleteAfterwards` removes a temporary file once it's measured.
+    public func measureIfNeeded(fileURL file: URL, songId: String, serverID: UUID,
+                                urgent: Bool = false, deleteAfterwards: Bool = false) {
         let key = Self.key(songId, serverID)
-        guard measurements[key] == nil, !queued.contains(key), !failed.contains(key) else { return }
+        guard measurements[key] == nil, !failed.contains(key) else {
+            if deleteAfterwards { try? FileManager.default.removeItem(at: file) }
+            return
+        }
+        if queued.contains(key) {
+            // Already waiting: an urgent request moves it to the front.
+            if urgent, let index = pending.firstIndex(where: { $0.key == key }) {
+                var job = pending.remove(at: index)
+                job.urgent = true
+                pending.insert(job, at: 0)
+            }
+            if deleteAfterwards { try? FileManager.default.removeItem(at: file) }
+            return
+        }
         queued.insert(key)
-        pending.append((key, songId, serverID, file))
+        let job = (key: key, songId: songId, serverID: serverID, file: file, urgent: urgent,
+                   deleteAfterwards: deleteAfterwards)
+        if urgent { pending.insert(job, at: 0) } else { pending.append(job) }
         startNextIfIdle()
     }
 
     private func startNextIfIdle() {
         guard worker == nil, !pending.isEmpty else { return }
         let job = pending.removeFirst()
-        worker = Task.detached(priority: .background) { [weak self] in
+        worker = Task.detached(priority: job.urgent ? .userInitiated : .utility) { [weak self] in
             let result = try? await LoudnessAnalysis.measure(fileURL: job.file)
+            if job.deleteAfterwards { try? FileManager.default.removeItem(at: job.file) }
             await self?.finish(key: job.key, songId: job.songId, serverID: job.serverID, result: result)
         }
     }

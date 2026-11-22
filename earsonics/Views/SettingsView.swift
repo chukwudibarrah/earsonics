@@ -90,7 +90,7 @@ struct SettingsView: View {
                     }
                     if appState.player.normalizeVolume {
                         SettingsChoiceRow(choice: .normalisation)
-                        SettingsNote("Evens out volume between songs. Uses Replay Gain tags from your server where songs have them; other songs are measured on this Apple TV as they download, so a song’s first play may adjust in its first few seconds. Overall volume is a little lower, to leave room to turn quiet songs up.")
+                        SettingsNote("Evens out volume between songs. Uses Replay Gain tags from your server where songs have them; other songs are measured on this Apple TV, the next one while the current one plays, so each starts at its level. Overall volume is a little lower, to leave room to turn quiet songs up.")
                     }
 
                     Toggle(isOn: $appState.preventScreenSaver) {
