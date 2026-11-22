@@ -71,6 +71,8 @@ struct ContentView: View {
                 }
             }
             .tabViewStyle(.sidebarAdaptable)
+            // The midnight background shared with the iPhone app.
+            .appBackground()
             .environment(appState)
             .environment(\.openSettings, OpenSettingsAction { selectedTab = .settings })
             // The now-playing pill below lives outside the tabs. Making the

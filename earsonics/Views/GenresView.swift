@@ -38,6 +38,10 @@ struct GenresView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     ScrollView {
+                        TVPageHeader(title: "Genres", subtitle: "Browse by style and mood",
+                                     count: genres.count.tvCounted("genre"))
+                            .padding(.horizontal, AppLayout.horizontalPadding)
+                            .padding(.top, AppLayout.contentTopPadding)
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 380), spacing: 40)], spacing: 40) {
                             ForEach(genres) { genre in
                                 NavigationLink(value: genre) {
@@ -48,7 +52,7 @@ struct GenresView: View {
                                 .task { await covers.load(genre.value) }
                             }
                         }
-                        .padding(.top, AppLayout.contentTopPadding + 20)
+                        .padding(.top, 30)
                         .padding(.horizontal, AppLayout.horizontalPadding)
                         .padding(.bottom, 100)
                     }

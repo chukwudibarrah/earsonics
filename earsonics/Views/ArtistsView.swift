@@ -49,6 +49,11 @@ struct ArtistsView: View {
                     // keyboard across the very top of the screen, under the
                     // page title and the Now Playing button.
                     VStack(spacing: 0) {
+                        TVPageHeader(title: "Artists", subtitle: "Artist pages and discographies",
+                                     count: vm.artists.count.tvCounted("artist"))
+                            .padding(.horizontal, AppLayout.horizontalPadding)
+                            .padding(.top, AppLayout.contentTopPadding)
+                            .padding(.bottom, 24)
                         HStack {
                             Image(systemName: "magnifyingglass").foregroundColor(.secondary)
                             TextField("Search artists", text: $searchText)
@@ -63,10 +68,9 @@ struct ArtistsView: View {
                             }
                         }
                         .padding(16)
-                        .background(Color.white.opacity(0.1))
+                        .background(Color.cardFill)
                         .cornerRadius(12)
                         .padding(.horizontal, AppLayout.horizontalPadding)
-                        .padding(.top, AppLayout.contentTopPadding)
 
                         if filtered.isEmpty {
                             Text("No artists match “\(searchText)”")

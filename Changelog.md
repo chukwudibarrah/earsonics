@@ -9,6 +9,8 @@
 - **Mobile data:** a separate streaming quality for mobile data and Low Data Mode (MP3 320 kbps unless you choose otherwise, or Same as Wi-Fi), a download quality, and Download over mobile data (off by default, so downloads wait for Wi-Fi). Songs already cached or downloaded play from the device instead of streaming again.
 - **Play becomes Pause** on a page while what it plays is playing (albums, artists, playlists, genres, Songs, Favourites and Downloads), and Resume once paused.
 - **Servers:** switch, edit (the pencil) or add servers from Settings › Servers.
+- **Apple TV, one look with the iPhone:** the midnight palette, now with Light and System themes (Settings › Appearance › Theme), bold section titles with a line saying what's there, and page headings with counts on Artists, Genres, Tracks, Playlists and Favourites. Focus, the floating Now Playing pill and the simple screens are unchanged.
+- **Songs follow on in the background:** with the phone locked or in CarPlay, the next song now starts when one ends (it could start silently and stay on the old song).
 - **Apple TV:** the app now declares background audio, so music keeps playing when you switch to another app.
 - **Buy Me a Coffee** in Settings › About on iPhone and iPad. On Apple TV, the About QR code now opens the same page instead of PayPal.
 - **CarPlay:** Home (Favourite Songs, Recently Played, Recently Added) and Library (Playlists, Songs, Albums, Artists, Genres, Downloads), with a header on album, playlist and genre pages (cover, full title, and Play and Shuffle side by side), the system Now Playing screen with shuffle, repeat and its Queue. Downloads play without signal.

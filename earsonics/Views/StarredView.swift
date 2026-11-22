@@ -27,6 +27,10 @@ struct StarredView: View {
     var body: some View {
         NavigationStack(path: $navPath) {
             VStack(spacing: 0) {
+                TVPageHeader(title: "Favourites", subtitle: "Songs, albums and artists you’ve starred")
+                    .padding(.horizontal, AppLayout.horizontalPadding)
+                    .padding(.top, AppLayout.contentTopPadding)
+                    .padding(.bottom, 10)
                 Picker("", selection: $selectedTab) {
                     ForEach(StarredTab.allCases, id: \.self) { tab in
                         Text(tab.rawValue).tag(tab)

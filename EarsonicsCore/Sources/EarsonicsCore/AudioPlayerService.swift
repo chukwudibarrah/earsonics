@@ -31,7 +31,10 @@ public final class AudioPlayerService: NSObject {
     // Observers and Timers
     @ObservationIgnored private var timeObserverA: Any?
     @ObservationIgnored private var timeObserverB: Any?
-    @ObservationIgnored private var fadeDisplayLink: CADisplayLink?
+    /// Drives a crossfade. A task rather than a CADisplayLink: display links
+    /// stop while the app is in the background (a locked phone, CarPlay), and
+    /// the next song then started at volume 0 and the queue never moved on.
+    @ObservationIgnored private var fadeTask: Task<Void, Never>?
     @ObservationIgnored private var notificationTokens: [NSObjectProtocol] = []
 
     /// One status observer per deck, replaced whenever that deck's item changes,
@@ -146,9 +149,8 @@ public final class AudioPlayerService: NSObject {
         }
     }
 
-    // Runs on the main actor, where the display link lives.
     isolated deinit {
-        fadeDisplayLink?.invalidate()
+        fadeTask?.cancel()
     }
 
     // MARK: - Audio Session
@@ -709,7 +711,7 @@ public final class AudioPlayerService: NSObject {
 
     private func resetTransition() {
         transitionState = .idle
-        stopCrossfadeDisplayLink()
+        stopCrossfade()
         hasUpdatedMetadataDuringFade = false
         prewarmedEntryID = nil
     }
@@ -730,21 +732,28 @@ public final class AudioPlayerService: NSObject {
         let fadeDuration = appCrossfadeDuration
 
         if fadeDuration == 0.0 {
-            // Instant cut with 10ms micro fade to avoid pop
-            self.fadeStartTime = CACurrentMediaTime()
-            self.fadeStartDuration = 0.01
-        } else {
-            self.fadeStartTime = CACurrentMediaTime()
-            self.fadeStartDuration = fadeDuration
+            // No crossfade: the outgoing track has ended, so switch now,
+            // without waiting for a tick.
+            activeDeck.volume = 0
+            standbyDeck.volume = fadeInVolume
+            advanceForCrossfade()
+            completeCrossfade()
+            return
         }
 
-        fadeDisplayLink?.invalidate()
-        let link = CADisplayLink(target: self, selector: #selector(handleCrossfadeTick))
-        link.add(to: .main, forMode: .common)
-        fadeDisplayLink = link
+        fadeStartTime = CACurrentMediaTime()
+        fadeStartDuration = fadeDuration
+        fadeTask?.cancel()
+        fadeTask = Task { [weak self] in
+            // About 60 steps a second, in the background too.
+            while !Task.isCancelled, let self, !self.handleCrossfadeTick() {
+                try? await Task.sleep(for: .milliseconds(16))
+            }
+        }
     }
 
-    @objc private func handleCrossfadeTick() {
+    /// One step of the fade. Returns true once the crossfade is complete.
+    private func handleCrossfadeTick() -> Bool {
         let elapsed = CACurrentMediaTime() - fadeStartTime
         let fadeDur = max(fadeStartDuration, 0.01)
         let progress = min(elapsed / fadeDur, 1.0)
@@ -759,7 +768,9 @@ public final class AudioPlayerService: NSObject {
 
         if progress >= 1.0 {
             completeCrossfade()
+            return true
         }
+        return false
     }
 
     /// Moves the queue position onto the incoming track. Runs once per
@@ -774,7 +785,7 @@ public final class AudioPlayerService: NSObject {
     }
 
     private func completeCrossfade() {
-        stopCrossfadeDisplayLink()
+        stopCrossfade()
 
         let oldActiveDeck = activeDeck
         activeDeck = standbyDeck
@@ -797,9 +808,9 @@ public final class AudioPlayerService: NSObject {
         }
     }
 
-    private func stopCrossfadeDisplayLink() {
-        fadeDisplayLink?.invalidate()
-        fadeDisplayLink = nil
+    private func stopCrossfade() {
+        fadeTask?.cancel()
+        fadeTask = nil
     }
 
     // MARK: - Playback controls

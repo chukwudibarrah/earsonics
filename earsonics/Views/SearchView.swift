@@ -47,7 +47,7 @@ struct SearchView: View {
                     if isSearching { ProgressView().scaleEffect(0.8) }
                 }
                 .padding(16)
-                .background(Color.white.opacity(0.1))
+                .background(Color.cardFill)
                 .cornerRadius(12)
                 .padding(.horizontal, AppLayout.horizontalPadding)
                 .padding(.top, AppLayout.contentTopPadding)

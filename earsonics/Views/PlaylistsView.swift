@@ -33,6 +33,9 @@ struct PlaylistsView: View {
                 } else {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 8) {
+                            TVPageHeader(title: "Playlists", subtitle: "Saved sets from your server",
+                                         count: playlists.count.tvCounted("playlist"))
+                                .padding(.bottom, 16)
                             newPlaylistButton
                                 .padding(.bottom, 12)
                             ForEach(playlists) { playlist in

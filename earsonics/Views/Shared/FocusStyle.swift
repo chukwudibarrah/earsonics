@@ -3,10 +3,10 @@ import SwiftUI
 import EarsonicsCore
 
 extension Color {
-    static let focusFill = Color(white: 0.14)
+    static let focusFill = Palette.raised
 
-    /// Standard idle surface for cards and rows.
-    static let cardFill = Color.white.opacity(0.08)
+    /// Standard idle surface for cards and rows: the iPhone app's card colour.
+    static let cardFill = Palette.card
 }
 
 /// A button style with no system focus decoration and no magnification —

@@ -62,18 +62,18 @@ struct HomeView: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: AppLayout.verticalSpacing) {
                             if !vm.newestAlbums.isEmpty {
-                                AlbumShelf(title: "Just arrived", albums: vm.newestAlbums, playlists: vm.playlists, navPath: $navPath,
+                                AlbumShelf(title: "Just arrived", subtitle: "Fresh arrivals from your server", albums: vm.newestAlbums, playlists: vm.playlists, navPath: $navPath,
                                            focusFirstCard: $firstAlbumFocused)
                             }
                             if !vm.keepSpinningSongs.isEmpty {
-                                TrackShelf(title: "Keep spinning", songs: vm.keepSpinningSongs)
+                                TrackShelf(title: "Keep spinning", subtitle: "Songs from your latest listening", songs: vm.keepSpinningSongs)
                             }
                             if !vm.recentAlbums.isEmpty {
-                                AlbumShelf(title: "Recently played", albums: vm.recentAlbums, playlists: vm.playlists, navPath: $navPath,
+                                AlbumShelf(title: "Recently played", subtitle: "Pick up where you left off", albums: vm.recentAlbums, playlists: vm.playlists, navPath: $navPath,
                                            focusFirstCard: focusShelfIsNewest ? nil : $firstAlbumFocused)
                             }
                             if !vm.randomAlbums.isEmpty {
-                                AlbumShelf(title: "Discover", albums: vm.randomAlbums, playlists: vm.playlists, navPath: $navPath)
+                                AlbumShelf(title: "Discover", subtitle: "Something you haven’t played in a while", albums: vm.randomAlbums, playlists: vm.playlists, navPath: $navPath)
                             }
                         }
                         .padding(.top, AppLayout.contentTopPadding)
@@ -164,6 +164,7 @@ struct HomeLoadErrorView: View {
 // MARK: - Album Shelf (horizontal scroll)
 struct AlbumShelf: View {
     let title: String
+    var subtitle: String? = nil
     let albums: [Album]
     let playlists: [Playlist]
     @Binding var navPath: NavigationPath
@@ -172,10 +173,8 @@ struct AlbumShelf: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(title)
-                .font(.title2).fontWeight(.medium)
-                .padding(.leading, AppLayout.horizontalPadding)
-                .foregroundColor(.primary.opacity(0.28))
+            TVSectionHeader(title: title, subtitle: subtitle)
+                .padding(.horizontal, AppLayout.horizontalPadding)
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 40) {
@@ -271,14 +270,13 @@ struct AlbumCard: View {
 // MARK: - Track Shelf (horizontal scroll of track cards)
 struct TrackShelf: View {
     let title: String
+    var subtitle: String? = nil
     let songs: [Song]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(title)
-                .font(.title2).fontWeight(.medium)
-                .padding(.leading, AppLayout.horizontalPadding)
-                .foregroundColor(.primary.opacity(0.28))
+            TVSectionHeader(title: title, subtitle: subtitle)
+                .padding(.horizontal, AppLayout.horizontalPadding)
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 40) {
