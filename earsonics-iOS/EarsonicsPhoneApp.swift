@@ -7,6 +7,9 @@ import EarsonicsCore
 /// (SharedApp/) with the Apple TV app; its screens are its own.
 @main
 struct EarsonicsPhoneApp: App {
+    /// Siri's music requests (see `SiriMediaHandler`).
+    @UIApplicationDelegateAdaptor(SiriAppDelegate.self) private var appDelegate
+
     init() {
         // Registers the Siri phrases (and the playlists they can name).
         EarsonicsShortcuts.updateAppShortcutParameters()

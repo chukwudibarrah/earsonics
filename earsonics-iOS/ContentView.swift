@@ -49,35 +49,46 @@ private struct MainTabs: View {
     @Namespace private var nowPlayingZoom
 
     private var isWide: Bool { horizontalSizeClass == .regular }
+    /// Whether the tabs show as a sidebar right now (iPad can switch between
+    /// a sidebar and a bar along the top). Read from inside the tabs.
+    @State private var showsSidebar = false
+    /// The library's sections are shortcuts for the sidebar. Along the top
+    /// they'd sit beside the Library tab as a second "library".
+    private var showsSections: Bool { isWide && showsSidebar }
 
     var body: some View {
         TabView(selection: $selection) {
             Tab("Home", systemImage: "house.fill", value: AppTab.home) {
                 NavigationStack(path: $homePath) { HomeView().routeDestinations() }
+                    .reportsSidebar($showsSidebar)
             }
 
             Tab("Library", systemImage: "square.stack.fill", value: AppTab.library) {
                 NavigationStack(path: $libraryPath) { LibraryHubView().routeDestinations() }
+                    .reportsSidebar($showsSidebar)
             }
 
             TabSection("Your Library") {
                 ForEach(LibrarySection.allCases) { section in
                     Tab(section.title, systemImage: section.systemImage, value: AppTab.section(section)) {
                         NavigationStack { LibrarySectionView(section: section).routeDestinations() }
+                            .reportsSidebar($showsSidebar)
                     }
                     .tabPlacement(.sidebarOnly)
                 }
             }
             // Sidebar only: the Library tab already covers it in the tab bar.
             .defaultVisibility(.hidden, for: .tabBar)
-            .hidden(!isWide)
+            .hidden(!showsSections)
 
             Tab("Settings", systemImage: "gearshape.fill", value: AppTab.settings) {
                 NavigationStack(path: $settingsPath) { SettingsView().routeDestinations() }
+                    .reportsSidebar($showsSidebar)
             }
 
             Tab(value: AppTab.search, role: .search) {
                 NavigationStack(path: $searchPath) { SearchView(query: $searchQuery).routeDestinations() }
+                    .reportsSidebar($showsSidebar)
             }
         }
         .tabViewStyle(.sidebarAdaptable)
@@ -113,16 +124,19 @@ private struct MainTabs: View {
                 .environment(\.openRoute) { route in open(route) }
                 .navigationTransition(.zoom(sourceID: "nowPlaying", in: nowPlayingZoom))
         }
-        // Folding an iPhone Duo or narrowing an iPad window removes the
-        // sidebar shortcuts: keep the person on the same part of the library
-        // by opening it inside the Library tab.
         // Back in the app and not playing: offer what another device was
         // playing, if it's newer (see `AudioPlayerService.continueOffer`).
+        // Also checks each minute while open and idle, since the app may
+        // never leave the foreground.
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             try? await Task.sleep(for: .seconds(1.5))   // let a launch restore finish first
-            guard !Task.isCancelled, let offer = await player.continueOffer() else { return }
-            withAnimation(.snappy) { continueOffer = offer }
+            while !Task.isCancelled {
+                if continueOffer == nil, let offer = await player.continueOffer() {
+                    withAnimation(.snappy) { continueOffer = offer }
+                }
+                try? await Task.sleep(for: .seconds(60))
+            }
         }
         .overlay(alignment: .top) {
             if let offer = continueOffer {
@@ -146,8 +160,12 @@ private struct MainTabs: View {
             await LibraryStore.shared.loadPlaylists()
             EarsonicsShortcuts.updateAppShortcutParameters()
         }
-        .onChange(of: isWide) { _, wide in
-            if !wide, case .section(let section) = selection {
+        // Folding an iPhone Duo, narrowing an iPad window or switching the
+        // iPad's tabs from the sidebar to the top bar removes the section
+        // shortcuts: keep the person on the same part of the library by
+        // opening it inside the Library tab.
+        .onChange(of: showsSections) { _, shows in
+            if !shows, case .section(let section) = selection {
                 libraryPath = [.section(section)]
                 selection = .library
             }
@@ -238,4 +256,23 @@ private struct MessageBanner: View {
 
 #Preview {
     ContentView().environment(AppState.shared)
+}
+
+private extension View {
+    /// Reports whether the tab view shows as a sidebar (only readable from
+    /// inside a tab).
+    func reportsSidebar(_ showsSidebar: Binding<Bool>) -> some View {
+        modifier(SidebarReporter(showsSidebar: showsSidebar))
+    }
+}
+
+private struct SidebarReporter: ViewModifier {
+    @Binding var showsSidebar: Bool
+    @Environment(\.tabBarPlacement) private var placement
+
+    func body(content: Content) -> some View {
+        content.onChange(of: placement == .sidebar, initial: true) { _, sidebar in
+            if showsSidebar != sidebar { showsSidebar = sidebar }
+        }
+    }
 }

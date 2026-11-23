@@ -1080,6 +1080,12 @@ public final class AudioPlayerService: NSObject {
         // The server may have been switched, or playback started, meanwhile.
         guard server?.id == srv.id, playQueue.isEmpty,
               let snapshot = QueueRestore.choose(local: local, remote: remote) else { return }
+        // Picked up from another device: still offer to carry on with it
+        // (see `continueOffer`), since restoring it paused says nothing.
+        if let remote, let changed = remote.changed, snapshot.savedAt == changed,
+           remote.changedBy != SubsonicClient.clientName {
+            restoredRemoteChange = changed
+        }
         restore(snapshot, startPlaying: behaviour == .resumePlaying)
     }
 
@@ -1172,6 +1178,9 @@ public final class AudioPlayerService: NSObject {
     }
 
     @ObservationIgnored private var offeredRemoteChange: Date?
+    /// The other device's saved queue restored at launch, if that's what was
+    /// restored.
+    @ObservationIgnored private var restoredRemoteChange: Date?
 
     /// Checks the server for a queue to continue (see
     /// `QueueRestore.shouldOffer`). Nil while playing, with sync off, or when
@@ -1186,12 +1195,14 @@ public final class AudioPlayerService: NSObject {
         guard PlaybackPreferences.syncQueueWithServer, !isPlaying, let srv = server,
               let remote = try? await SubsonicClient.shared.getPlayQueue(server: srv) else { return nil }
         // Playback may have started, or the server changed, meanwhile.
+        let restoredFromIt = remote.changed != nil && remote.changed == restoredRemoteChange
+            && remote.changed != offeredRemoteChange
         guard !isPlaying, server?.id == srv.id,
-              QueueRestore.shouldOffer(remote: remote,
+              restoredFromIt || QueueRestore.shouldOffer(remote: remote,
                                        localSavedAt: LocalQueueStore.load(serverID: srv.id)?.savedAt,
                                        currentSongID: currentSong?.id, currentPosition: currentPosition,
                                        alreadyOffered: offeredRemoteChange),
-              let changed = remote.changed else { return nil }
+              let changed = remote.changed, remote.songs.indices.contains(remote.currentIndex) else { return nil }
         offeredRemoteChange = changed
         let snapshot = QueueSnapshot(
             queue: PlayQueue(entries: remote.songs.map { QueueEntry(song: $0) }, currentIndex: remote.currentIndex,

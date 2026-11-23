@@ -22,6 +22,13 @@ final class TVScreensCapture: RemoteTestCase {
         startPlayingFirstHomeAlbum()
         Thread.sleep(forTimeInterval: 3)
         capture("02-album")
+        // Now Playing, from the pill: Up from Play reaches it.
+        for _ in 0..<4 where !miniPlayer.hasFocus { press(.up, pause: 0.6) }
+        if miniPlayer.hasFocus {
+            press(.select, pause: 3)
+            capture("02b-now-playing")
+            press(.menu, pause: 1)
+        }
         press(.menu)
 
         for (index, tab) in ["Artists", "Genres", "Tracks", "Playlists", "Favourites", "Settings"].enumerated() {

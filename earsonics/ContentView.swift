@@ -174,11 +174,18 @@ struct ContentView: View {
         }
         // Back in the app and not playing: offer what another device was
         // playing, if it's newer (see `AudioPlayerService.continueOffer`).
+        // Also checks each minute while open and idle: an Apple TV app
+        // usually stays open while the TV sleeps.
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             try? await Task.sleep(for: .seconds(1.5))   // let a launch restore finish first
-            guard !Task.isCancelled, playlistAdder.pending == nil else { return }
-            continueOffer = await player.continueOffer()
+            while !Task.isCancelled {
+                if continueOffer == nil, playlistAdder.pending == nil, !showNowPlaying,
+                   let offer = await player.continueOffer() {
+                    continueOffer = offer
+                }
+                try? await Task.sleep(for: .seconds(60))
+            }
         }
         .alert(
             "Continue listening?",
