@@ -89,6 +89,9 @@ struct PlayShuffleButtons: View {
         .controlSize(.large)
         .disabled(isBusy)
         .overlay { if isBusy { ProgressView() } }
+        // Not across a whole iPad page: they'd read as a banner.
+        .frame(maxWidth: 480)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

@@ -119,6 +119,28 @@ final class QueuePersistenceUITests: RemoteTestCase {
         XCTAssertEqual(currentTitle, expectedTitle)
     }
 
+    /// The usual case: launching picks up the other device's queue, paused.
+    /// That says nothing on its own, so the offer to carry on still shows.
+    func testContinueAfterTheLaunchPicksUpAnotherDevicesQueue() async throws {
+        continueAfterFailure = true   // see RemoteTestCase.continueAfterFailure
+        let songs = try await DemoServerAPI.randomSongs(3)
+        XCTAssertEqual(songs.count, 3)
+        let expectedTitle = try XCTUnwrap(songs[1]["title"] as? String)
+        try await DemoServerAPI.savePlayQueue(ids: songs.compactMap { $0["id"] as? String }, currentIndex: 1,
+                                              positionMs: 30_000)
+
+        app.launchArguments = ["-syncQueueWithServer", "YES", "-queueLaunchBehaviour", "restorePaused"]
+        launchToHome(extraEnvironment: ["EARSONICS_UITEST_CLEAR_LOCAL_QUEUE": "1",
+                                        "EARSONICS_UITEST_CONTINUE_OFFERS": "1"])
+        let alert = app.alerts["Continue listening?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 15), "no offer after the launch restored the other device's queue")
+        press(.select)
+        XCTAssertTrue(waitForMiniPlayer(containing: "playing", timeout: 30),
+                      "Continue didn't start playing; mini player: \(miniPlayerValue)")
+        if currentTitle != expectedTitle { try await skipIfAnotherUserChangedTheQueue() }
+        XCTAssertEqual(currentTitle, expectedTitle)
+    }
+
     /// Reproduces a failure seen once: a queue restored from the server, then
     /// Play pressed on that same album's page (which resumes the restored
     /// queue rather than reloading the album).

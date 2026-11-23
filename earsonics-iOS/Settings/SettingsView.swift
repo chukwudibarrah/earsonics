@@ -1,5 +1,6 @@
 // earsonics-iOS/Settings/SettingsView.swift
 import SwiftUI
+import Intents
 import StoreKit
 import EarsonicsCore
 
@@ -145,6 +146,8 @@ struct SettingsView: View {
                     }
                     note("Cached music and artwork are downloaded again when needed.")
                 }
+
+                SiriSettingsCard()
 
                 SettingsCard(title: "About", subtitle: "earsonics \(appVersion)", summary: nil) {
                     Button("Rate earsonics") { requestReview() }
@@ -415,5 +418,37 @@ extension View {
     /// (a bare menu picker shows only the choice).
     func settingsPicker(_ title: LocalizedStringKey) -> some View {
         LabeledContent(title) { labelsHidden() }
+    }
+}
+
+/// Siri: asks for permission once, then shows what to say.
+private struct SiriSettingsCard: View {
+    @State private var status = INPreferences.siriAuthorizationStatus()
+
+    var body: some View {
+        SettingsCard(title: "Siri", subtitle: "Ask Siri to play your music",
+                     summary: status == .authorized ? "On" : "Off") {
+            switch status {
+            case .authorized:
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Try saying:").font(.subheadline.weight(.semibold))
+                    ForEach(["“Play my favourites in earsonics”", "“Play Road Trip in earsonics”",
+                             "“Play Blue Lines by Massive Attack in earsonics”", "“Shuffle my music in earsonics”"],
+                            id: \.self) { Text($0).font(.subheadline).foregroundStyle(Palette.secondaryText) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            case .notDetermined:
+                Button("Allow Siri", systemImage: "waveform") {
+                    INPreferences.requestSiriAuthorization { newStatus in
+                        Task { @MainActor in status = newStatus }
+                    }
+                }
+                Text("Siri plays albums, artists, songs, playlists, genres, your favourites and your downloads.")
+                    .font(.footnote).foregroundStyle(Palette.secondaryText)
+            default:
+                Text("Siri is off for earsonics. Turn it on in the Settings app › Apps › earsonics › Siri.")
+                    .font(.footnote).foregroundStyle(Palette.secondaryText)
+            }
+        }
     }
 }

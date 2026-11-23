@@ -18,6 +18,8 @@ struct NowPlayingView: View {
         return LibraryStore.shared.isStarred(.song, id: song.id, fetched: song.starred)
     }
     @State private var showNewPlaylistAlert = false
+    @State private var showSleepTimer = false
+    @State private var showAddToPlaylist = false
     @State private var newPlaylistName = ""
 
     var body: some View {
@@ -92,6 +94,24 @@ struct NowPlayingView: View {
             async let playlistsLoaded: Void = LibraryStore.shared.loadPlaylists()
             await loadLyrics()
             await playlistsLoaded
+        }
+        .confirmationDialog("Sleep timer", isPresented: $showSleepTimer, titleVisibility: .visible) {
+            SleepTimerMenuItems()
+        } message: {
+            Text("Stops the music at the end of this song, or after a while.")
+        }
+        .confirmationDialog("Add to playlist", isPresented: $showAddToPlaylist, titleVisibility: .visible) {
+            Button("New playlist…") {
+                newPlaylistName = ""
+                showNewPlaylistAlert = true
+            }
+            ForEach(playlists) { playlist in
+                Button(playlist.name) {
+                    if let song = player.currentSong {
+                        Task { await PlaylistAdder.shared.add(songIDs: [song.id], to: playlist) }
+                    }
+                }
+            }
         }
         .alert("New playlist", isPresented: $showNewPlaylistAlert) {
             TextField("Playlist name", text: $newPlaylistName)
@@ -197,8 +217,8 @@ struct NowPlayingView: View {
                     RepeatTransportButton(mode: player.repeatMode) { player.cycleRepeat() }
                 }
 
-                // Secondary: Queue + Lyrics + Add to playlist
-                HStack(spacing: 80) {
+                // Secondary: Queue, Lyrics, Sleep timer, Add to playlist
+                HStack(spacing: 36) {
                     SecondaryActionButton(title: "Queue", icon: "list.bullet.indent") {
                         withAnimation { showQueue = true }
                     }
@@ -207,43 +227,14 @@ struct NowPlayingView: View {
                     }
                     .disabled(lyrics.isEmpty && plainLyrics?.value == nil)
 
-                    Menu {
-                        SleepTimerMenuItems()
-                    } label: {
-                        Label {
-                            if player.sleepTimer != nil { SleepTimerStatus().labelStyle(.titleOnly) } else { Text("Sleep timer") }
-                        } icon: {
-                            Image(systemName: player.sleepTimer != nil ? "moon.fill" : "moon.zzz")
-                        }
-                        .font(.callout)
-                        .padding(.horizontal, 5).padding(.vertical, 12)
+                    // All four alike: the choices open a sheet, which works
+                    // better with the remote than a menu, and looks the same.
+                    SecondaryActionButton(title: player.sleepTimer == nil ? "Sleep timer" : sleepTimerTitle,
+                                          icon: player.sleepTimer == nil ? "moon.zzz" : "moon.fill") {
+                        showSleepTimer = true
                     }
-
-                    Menu {
-                        Button {
-                            newPlaylistName = ""
-                            showNewPlaylistAlert = true
-                        } label: {
-                            Label("New playlist...", systemImage: "plus.circle")
-                        }
-                        if !playlists.isEmpty {
-                            Divider()
-                            ForEach(playlists) { playlist in
-                                Button {
-                                    if let song = player.currentSong {
-                                        Task { await PlaylistAdder.shared.add(songIDs: [song.id], to: playlist) }
-                                    }
-                                } label: {
-                                    Label(playlist.name, systemImage: "music.note.list")
-                                }
-                            }
-                        }
-                    } label: {
-                        Label("Add to playlist", systemImage: "text.badge.plus")
-                            .font(.callout)
-                            .padding(.horizontal, 5).padding(.vertical, 12)
-//                            .background(RoundedRectangle(cornerRadius: 5).fill(Color.clear))
-//                            .foregroundColor(.white.opacity(0.97))
+                    SecondaryActionButton(title: "Add to playlist", icon: "text.badge.plus") {
+                        showAddToPlaylist = true
                     }
                 }
             }
@@ -251,6 +242,17 @@ struct NowPlayingView: View {
         }
         .padding(.horizontal, 80)
         .padding(.vertical, 50)
+    }
+
+    /// "End of song" or "23 min left".
+    private var sleepTimerTitle: String {
+        switch player.sleepTimer {
+        case .endOfSong?: return "End of song"
+        case .minutes?:
+            let left = max(0, (player.sleepTimerEnds ?? .now).timeIntervalSinceNow)
+            return "\(max(1, Int((left / 60).rounded(.up)))) min left"
+        case nil: return "Sleep timer"
+        }
     }
 
     private func loadLyrics() async {
@@ -281,6 +283,8 @@ struct SecondaryActionButton: View {
         Button(action: action) {
             Label(title, systemImage: icon)
                 .font(.callout)
+                .lineLimit(1)
+                .fixedSize()
                 .padding(.horizontal, 20).padding(.vertical, 12)
                 .background(RoundedRectangle(cornerRadius: 10)
                     .fill(Color.clear))
