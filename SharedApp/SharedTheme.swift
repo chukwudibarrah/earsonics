@@ -50,14 +50,19 @@ enum Palette {
 
 extension Color {
     init(light: UInt32, dark: UInt32) {
-        self.init(uiColor: UIColor { traits in
+        // `@Sendable`, so not tied to the main actor (this target's default):
+        // SwiftUI can resolve colours on its own render thread, and a
+        // main-actor closure there fails Swift's isolation check and crashes
+        // the app (seen on tvOS 27.2 when playing or changing servers).
+        self.init(uiColor: UIColor { @Sendable traits in
             UIColor(rgb: traits.userInterfaceStyle == .dark ? dark : light)
         })
     }
 }
 
 private extension UIColor {
-    convenience init(rgb: UInt32) {
+    /// `nonisolated`: called from the colour provider above, on any thread.
+    nonisolated convenience init(rgb: UInt32) {
         self.init(red: CGFloat((rgb >> 16) & 0xFF) / 255, green: CGFloat((rgb >> 8) & 0xFF) / 255,
                   blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
     }

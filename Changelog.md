@@ -1,3 +1,7 @@
+## 2.1.1: Crash fix
+
+- **No more crashes when playing or changing servers.** On the latest Apple TV software (tvOS 27.2), the app could quit while starting a song or switching to another server. The app's colours could only be worked out on the main thread, and the system now sometimes works them out in the background while it draws the screen. They now work out safely either way. The same fix is in the iPhone and iPad app.
+
 ## 2.1: iPhone, iPad and CarPlay
 
 - **earsonics on iPhone and iPad**, on the same App Store listing as the Apple TV app. Music keeps playing when the phone locks or is set to silent, and opening the app doesn't stop whatever else is playing.
