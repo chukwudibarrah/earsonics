@@ -95,9 +95,14 @@ public final class SubsonicClient {
     // MARK: - Stream URL
     /// Builds a stream URL for the given quality. `.original` requests the raw
     /// library file; the MP3 qualities ask the server to transcode.
-    public func streamURL(songId: String, quality: StreamQuality = .original, server srv: Server? = nil) -> URL? {
+    /// `timeOffset` (whole seconds) starts a transcode that far into the song;
+    /// only servers with the `transcodeOffset` extension honour it, and only
+    /// when transcoding (see `StreamRestart`).
+    public func streamURL(songId: String, quality: StreamQuality = .original, timeOffset: Int = 0,
+                          server srv: Server? = nil) -> URL? {
         var params = [URLQueryItem(name: "id", value: songId)]
         params.append(contentsOf: quality.streamParams)
+        if timeOffset > 0 { params.append(URLQueryItem(name: "timeOffset", value: "\(timeOffset)")) }
         return url(endpoint: "stream.view", params: params, server: srv)
     }
 
@@ -376,6 +381,12 @@ public final class SubsonicClient {
     /// answers with an error, which counts as "none"; a network failure isn't
     /// cached, so the next call asks again.
     private var extensionsByServer: [UUID: Set<String>] = [:]
+
+    /// The extensions already fetched for a server, without asking it; nil
+    /// until `openSubsonicExtensions` has had an answer.
+    public func knownOpenSubsonicExtensions(server srv: Server) -> Set<String>? {
+        extensionsByServer[srv.id]
+    }
 
     public func openSubsonicExtensions(server srv: Server) async -> Set<String> {
         if let known = extensionsByServer[srv.id] { return known }

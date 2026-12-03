@@ -116,6 +116,9 @@ public final class AudioPlayerService: NSObject {
             suppressQueueSaves = true
             clearQueue()
             suppressQueueSaves = false
+            // Learn whether it can start a stream partway (see
+            // `StreamRestart`) before the first seek or restored position.
+            if let server { Task { _ = await SubsonicClient.shared.openSubsonicExtensions(server: server) } }
         }
     }
 
@@ -127,6 +130,23 @@ public final class AudioPlayerService: NSObject {
     // is replaced. Items played straight from the cache file have no delegate.
     @ObservationIgnored private var loaderDelegates: [ObjectIdentifier: CachingResourceLoaderDelegate] = [:]
     private static let cacheScheme = "earsonicscache"
+
+    /// How a streamed player item was requested: its quality, and how many
+    /// seconds into the song it starts (non-zero for a stream restarted at a
+    /// new position; see `StreamRestart`). Keyed by item, like
+    /// `loaderDelegates`; items playing a file on the device have none.
+    private struct StreamedItem {
+        let quality: StreamQuality
+        let offset: Int
+    }
+    @ObservationIgnored private var streamedItems: [ObjectIdentifier: StreamedItem] = [:]
+    /// Songs (by server, song and quality) whose server ignored `timeOffset`
+    /// this session: they're seeked in whole streams, as before restarts.
+    @ObservationIgnored private var offsetsIgnored: Set<String> = []
+
+    private static func offsetKey(songId: String, serverID: UUID, quality: StreamQuality) -> String {
+        "\(serverID.uuidString)/\(songId)/\(quality.cacheTag)"
+    }
 
     public override init() {
         self.deckA = AVPlayer()
@@ -202,9 +222,11 @@ public final class AudioPlayerService: NSObject {
 
         let interval = CMTime(seconds: 0.5, preferredTimescale: 600)
         let observer = deck.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
+            // The item this time belongs to (see `handleTimeTick`).
+            let itemID = deck.currentItem.map(ObjectIdentifier.init)
             Task { @MainActor [weak self] in
                 guard let self = self else { return }
-                self.handleTimeTick(for: deck, time: time.seconds)
+                self.handleTimeTick(for: deck, item: itemID, itemTime: time.seconds)
             }
         }
 
@@ -451,7 +473,11 @@ public final class AudioPlayerService: NSObject {
     /// Builds a player item for a song, honouring the streaming/cache quality
     /// setting. Plays from the cache file on a hit; otherwise streams through the
     /// caching resource loader (unless caching is disabled).
-    private func makePlayerItem(for song: Song, server srv: Server) -> AVPlayerItem? {
+    ///
+    /// `startingAt` asks for a stream that starts that many seconds into the
+    /// song (see `StreamRestart`). Only a transcoded stream from a server that
+    /// supports it can, so `startOffset(of:)` says where the item really starts.
+    private func makePlayerItem(for song: Song, server srv: Server, startingAt requestedOffset: Int = 0) -> AVPlayerItem? {
         // A downloaded copy plays first: it works offline and costs no data.
         if let downloaded = DownloadStore.shared.localFile(songId: song.id, serverID: srv.id) {
             LoudnessStore.shared.measureIfNeeded(fileURL: downloaded, songId: song.id, serverID: srv.id,
@@ -460,11 +486,26 @@ public final class AudioPlayerService: NSObject {
         }
         // On mobile data or in Low Data Mode, the mobile-data quality.
         let quality = StreamQuality.forStreaming
-        guard let streamURL = SubsonicClient.shared.streamURL(songId: song.id, quality: quality, server: srv) else {
+        let cachingEnabled = UserDefaults.standard.object(forKey: "audioCacheEnabled") as? Bool ?? true
+        // Only a conversion can start partway: originals (which support
+        // ranges anyway) and files sent as they are ignore `timeOffset`. Only
+        // through the caching loader, which checks the server's reply.
+        let canStartPartway = requestedOffset > 0 && cachingEnabled
+            && StreamRestart.serverConverts(suffix: song.suffix, bitRate: song.bitRate, quality: quality)
+            && !offsetsIgnored.contains(Self.offsetKey(songId: song.id, serverID: srv.id, quality: quality))
+            && supportsStreamRestart(on: srv)
+        let offset = canStartPartway ? requestedOffset : 0
+        guard let streamURL = SubsonicClient.shared.streamURL(songId: song.id, quality: quality, timeOffset: offset,
+                                                              server: srv) else {
             return nil
         }
-        let cachingEnabled = UserDefaults.standard.object(forKey: "audioCacheEnabled") as? Bool ?? true
-        guard cachingEnabled else { return AVPlayerItem(url: streamURL) }
+        func streamed(_ item: AVPlayerItem) -> AVPlayerItem {
+            streamedItems[ObjectIdentifier(item)] = StreamedItem(quality: quality, offset: offset)
+            return item
+        }
+        // Learn the server's extensions with the first stream, for later seeks.
+        if !quality.knownLength { _ = supportsStreamRestart(on: srv) }
+        guard cachingEnabled else { return streamed(AVPlayerItem(url: streamURL)) }
 
         // Any cached copy is free to play, so on mobile data a copy cached
         // at the Wi-Fi quality beats streaming again.
@@ -481,29 +522,74 @@ public final class AudioPlayerService: NSObject {
         // Swap the scheme to a custom one so AVFoundation routes byte requests
         // through our resource-loader delegate.
         guard var comps = URLComponents(url: streamURL, resolvingAgainstBaseURL: false) else {
-            return AVPlayerItem(url: streamURL)
+            return streamed(AVPlayerItem(url: streamURL))
         }
         comps.scheme = Self.cacheScheme
-        guard let customURL = comps.url else { return AVPlayerItem(url: streamURL) }
+        guard let customURL = comps.url else { return streamed(AVPlayerItem(url: streamURL)) }
 
         let delegate = CachingResourceLoaderDelegate(
-            realURL: streamURL, songId: song.id, serverID: srv.id, quality: quality,
+            realURL: streamURL, songId: song.id, serverID: srv.id, quality: quality, timeOffset: offset,
             contentType: song.contentType, suffix: song.suffix,
             size: song.size.map(Int64.init))
         let asset = AVURLAsset(url: customURL)
         asset.resourceLoader.setDelegate(delegate, queue: delegate.loaderQueue)
         let item = AVPlayerItem(asset: asset)
         loaderDelegates[ObjectIdentifier(item)] = delegate
-        return item
+        return streamed(item)
+    }
+
+    /// Whether `srv` can start a transcode partway through a song (see
+    /// `StreamRestart`). Unknown until its extensions have been fetched; until
+    /// then this asks for them and says no, so they're known for next time.
+    private func supportsStreamRestart(on srv: Server) -> Bool {
+        if let extensions = SubsonicClient.shared.knownOpenSubsonicExtensions(server: srv) {
+            return extensions.contains(StreamRestart.extensionName)
+        }
+        Task { _ = await SubsonicClient.shared.openSubsonicExtensions(server: srv) }
+        return false
+    }
+
+    /// Seconds into the song at which `item` starts: 0 except for a stream
+    /// restarted at a new position. The item's own clock starts at 0 there.
+    private func startOffset(of item: AVPlayerItem?) -> Double {
+        item.flatMap { streamedItems[ObjectIdentifier($0)] }.map { Double($0.offset) } ?? 0
+    }
+
+    /// The length of the song `item` plays, in seconds: the item's own
+    /// length plus where it starts. Nil until the item knows its length.
+    private func songDuration(of item: AVPlayerItem?) -> Double? {
+        guard let item, item.duration.isNumeric, item.duration.seconds > 0 else { return nil }
+        return item.duration.seconds + startOffset(of: item)
+    }
+
+    /// The parts of the song `item` can play without waiting for more of its
+    /// download, in seconds into the song: what the player has buffered, and
+    /// everything the caching download has fetched, which is usually further.
+    /// Also the stream's start, even before anything has arrived: that's
+    /// what arrives first, so a seek just past it is never worth a restart.
+    private func playableRanges(of item: AVPlayerItem) -> [ClosedRange<Double>] {
+        let start = startOffset(of: item)
+        var ranges = [start...start]
+        ranges += item.loadedTimeRanges.compactMap { value -> ClosedRange<Double>? in
+            let range = value.timeRangeValue
+            let lower = range.start.seconds, upper = range.end.seconds
+            guard lower.isFinite, upper.isFinite, lower <= upper else { return nil }
+            return (start + lower)...(start + upper)
+        }
+        if let fraction = loaderDelegates[ObjectIdentifier(item)]?.downloadedFraction,
+           item.duration.isNumeric, item.duration.seconds > 0 {
+            ranges.append(start...(start + fraction * item.duration.seconds))
+        }
+        return ranges
     }
 
     /// Replaces the current item on a deck, tearing down the outgoing item's
     /// resource-loader delegate (if any) so its download is cancelled, and
     /// moving the deck's status observer onto the new item.
     private func setItem(_ item: AVPlayerItem?, on deck: AVPlayer) {
-        if let old = deck.currentItem,
-           let delegate = loaderDelegates.removeValue(forKey: ObjectIdentifier(old)) {
-            delegate.invalidate()
+        if let old = deck.currentItem {
+            loaderDelegates.removeValue(forKey: ObjectIdentifier(old))?.invalidate()
+            streamedItems.removeValue(forKey: ObjectIdentifier(old))
         }
         itemStatusObservers[ObjectIdentifier(deck)] = item.map { observeStatus(of: $0, on: deck) }
         deck.replaceCurrentItem(with: item)
@@ -528,7 +614,9 @@ public final class AudioPlayerService: NSObject {
                         if self.recentStartupLatencies.count > 5 { self.recentStartupLatencies.removeFirst() }
                     }
                 case .failed:
-                    if deck === self.activeDeck { self.handleActiveItemFailure(item.error) }
+                    if deck === self.activeDeck, !self.streamWholeSongIfOffsetIgnored(item) {
+                        self.handleActiveItemFailure(item.error)
+                    }
                 default:
                     break
                 }
@@ -562,16 +650,21 @@ public final class AudioPlayerService: NSObject {
         pendingStart = nil
         pendingSeek = nil
 
+        // Far into an uncached transcode, a stream that starts there (see
+        // `StreamRestart`): seeking in a whole one would wait for its download.
+        let offset = StreamRestart.offset(forPosition: startPosition, duration: duration)
         guard let currentSong = playQueue.currentSong,
-              let item = makePlayerItem(for: currentSong, server: srv) else { return }
+              let item = makePlayerItem(for: currentSong, server: srv, startingAt: offset) else { return }
 
         setItem(item, on: activeDeck)
         intendsToPlay = true
+        currentTime = startPosition
         if startPosition > 0 {
             // Seek once the item is ready, then play (see `applyPendingSeek`),
-            // so nothing is heard from the start of the track first.
+            // so nothing is heard from before that point first. For a stream
+            // that starts partway that's at most a second in, and it's also
+            // where to go if the server ignores the offset.
             pendingSeek = (ObjectIdentifier(item), startPosition)
-            currentTime = startPosition
         } else {
             activeDeck.play()
         }
@@ -607,7 +700,14 @@ public final class AudioPlayerService: NSObject {
     }
 
     // MARK: - Time Tick and Transitions
-    private func handleTimeTick(for deck: AVPlayer, time: Double) {
+    /// `itemTime` is a position in the item identified by `itemID`. A tick
+    /// from an item that has since been replaced (by a restart at a new
+    /// position; see `restartStreamIfNeeded`) is dropped: read against the
+    /// new item's start, it would be wrong.
+    private func handleTimeTick(for deck: AVPlayer, item itemID: ObjectIdentifier?, itemTime: Double) {
+        guard let item = deck.currentItem, ObjectIdentifier(item) == itemID else { return }
+        // Seconds into the song, not into the item.
+        let time = itemTime + startOffset(of: item)
         recordListening(on: deck, time: time)
 
         // Only drive UI and transition logic from the active deck
@@ -622,13 +722,13 @@ public final class AudioPlayerService: NSObject {
 
         self.currentTime = time
         prepareNextSongIfDue(at: time)
-        if let dur = deck.currentItem?.duration, dur.isNumeric, dur.seconds > 0 {
-            self.duration = dur.seconds
+        if let dur = songDuration(of: item) {
+            self.duration = dur
 
-            checkTransitionPhase(currentTime: time, duration: dur.seconds)
+            checkTransitionPhase(currentTime: time, duration: dur)
             // Fetch the next batch well before the last song ends, so the
             // usual prewarm/crossfade carries straight on into it.
-            if dur.seconds - time <= appCrossfadeDuration + Self.autoplayLeadTime { requestAutoplayIfNeeded() }
+            if dur - time <= appCrossfadeDuration + Self.autoplayLeadTime { requestAutoplayIfNeeded() }
         }
     }
 
@@ -893,10 +993,12 @@ public final class AudioPlayerService: NSObject {
 
     public func seek(to seconds: Double) {
         guard transitionState != .crossfading else { return }
+        let target = max(seconds, 0)
+        if restartStreamIfNeeded(at: target) { return }
         // Before a restored track is ready, just change where it will start.
         if pendingSeek != nil {
-            pendingSeek?.position = max(seconds, 0)
-            currentTime = max(seconds, 0)
+            pendingSeek?.position = target
+            currentTime = target
             updateNowPlaying()
             return
         }
@@ -904,10 +1006,70 @@ public final class AudioPlayerService: NSObject {
         // If we are prewarming, cancel the prewarm because the track might not end soon anymore
         cancelPrewarm()
 
-        let time = CMTime(seconds: seconds, preferredTimescale: 600)
+        // The item's clock starts where its stream does.
+        let time = CMTime(seconds: max(target - startOffset(of: activeDeck.currentItem), 0), preferredTimescale: 600)
         activeDeck.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero)
         updateNowPlaying()
         scheduleQueueSave()
+    }
+
+    /// Replaces the current song's stream with one that starts at `target`
+    /// (seconds into the song) when seeking in it would wait for its download
+    /// to get there, or the stream starts after `target` (see
+    /// `StreamRestart`). Returns false, changing nothing, when an ordinary
+    /// seek is the way: a file on the device, an original (which supports
+    /// ranges), audio already fetched, or a server that can't.
+    private func restartStreamIfNeeded(at target: Double) -> Bool {
+        guard let item = activeDeck.currentItem, let streamed = streamedItems[ObjectIdentifier(item)],
+              !streamed.quality.knownLength, let song = currentSong, let srv = server else { return false }
+        let start = Double(streamed.offset)
+        guard StreamRestart.shouldRestart(seekingTo: target, streamStart: start, playable: playableRanges(of: item)),
+              target < start || supportsStreamRestart(on: srv) else { return false }
+        let length = duration > 0 ? duration : song.duration.map(Double.init) ?? 0
+        let offset = StreamRestart.offset(forPosition: target, duration: length)
+        // The same stream again would be no quicker.
+        guard offset != streamed.offset,
+              let newItem = makePlayerItem(for: song, server: srv, startingAt: offset) else { return false }
+
+        // The track won't end where it was going to.
+        cancelPrewarm()
+        pendingSeek = nil
+        // Paused first, as for a new song, so nothing is heard from before
+        // `target` (the stream starts on a whole second, up to one before).
+        // The same play of the song carries on: no new scrobble.
+        activeDeck.pause()
+        setItem(newItem, on: activeDeck)
+        currentTime = target
+        if target > 0 {
+            // Plays once it's there, if playing (see `applyPendingSeek`).
+            pendingSeek = (ObjectIdentifier(newItem), target)
+        } else if intendsToPlay {
+            activeDeck.play()
+        }
+        updateNowPlaying()
+        scheduleQueueSave()
+        return true
+    }
+
+    /// The server sent the whole file, from the top, for a stream asked to
+    /// start partway (see `CachingResourceLoaderDelegate.ignoredTimeOffset`):
+    /// streams the whole song instead and seeks in it, as without restarts,
+    /// and doesn't ask for an offset for this song again. False, changing
+    /// nothing, for any other failure.
+    private func streamWholeSongIfOffsetIgnored(_ item: AVPlayerItem) -> Bool {
+        let itemID = ObjectIdentifier(item)
+        guard loaderDelegates[itemID]?.ignoredTimeOffset == true, let streamed = streamedItems[itemID],
+              let song = currentSong, let srv = server else { return false }
+        offsetsIgnored.insert(Self.offsetKey(songId: song.id, serverID: srv.id, quality: streamed.quality))
+        // Where it was going to start: the pending seek, which offset streams
+        // always have (see `rebuildPlayerItems` and `restartStreamIfNeeded`).
+        let position = pendingSeek.flatMap { $0.item == itemID ? $0.position : nil } ?? Double(streamed.offset)
+        guard let whole = makePlayerItem(for: song, server: srv) else { return false }
+        setItem(whole, on: activeDeck)
+        currentTime = position
+        pendingSeek = (ObjectIdentifier(whole), position)
+        updateNowPlaying()
+        return true
     }
 
     public func playFromQueue(index: Int) {
@@ -1019,7 +1181,8 @@ public final class AudioPlayerService: NSObject {
 
     /// Seconds into the current song, from the deck when a track is loaded.
     public var currentPosition: Double {
-        let deckTime = activeDeck.currentItem != nil ? activeDeck.currentTime().seconds : .nan
+        let item = activeDeck.currentItem
+        let deckTime = item != nil ? activeDeck.currentTime().seconds + startOffset(of: item) : .nan
         return deckTime.isFinite && pendingSeek == nil ? deckTime : currentTime
     }
 
@@ -1249,7 +1412,8 @@ public final class AudioPlayerService: NSObject {
     private func applyPendingSeek(for item: AVPlayerItem) {
         let itemID = ObjectIdentifier(item)
         guard let pending = pendingSeek, pending.item == itemID else { return }
-        let time = CMTime(seconds: pending.position, preferredTimescale: 600)
+        // The item's clock starts where its stream does.
+        let time = CMTime(seconds: max(pending.position - startOffset(of: item), 0), preferredTimescale: 600)
         activeDeck.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self, self.pendingSeek?.item == itemID,
@@ -1348,8 +1512,8 @@ public final class AudioPlayerService: NSObject {
 
     private func recordListening(on deck: AVPlayer, time: Double) {
         guard deck === listeningDeck, var tracker = scrobbleTracker else { return }
-        if let itemDuration = deck.currentItem?.duration, itemDuration.isNumeric {
-            tracker.updateDuration(itemDuration.seconds)
+        if let songDuration = songDuration(of: deck.currentItem) {
+            tracker.updateDuration(songDuration)
         }
         let crossedThreshold = tracker.record(position: time)
         scrobbleTracker = tracker
