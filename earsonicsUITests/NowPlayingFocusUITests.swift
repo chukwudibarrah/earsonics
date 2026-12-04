@@ -28,4 +28,37 @@ final class NowPlayingFocusUITests: RemoteTestCase {
                           "\(tab): Down from Now Playing didn't go back into the page; focused: \(focused.debugDescription)")
         }
     }
+
+    /// Right from the open sidebar goes into the page, not to the Now Playing
+    /// pill level with the sidebar's first items (from which Down went back
+    /// to the sidebar). Both when the sidebar is open at launch (tvOS 27.2)
+    /// and after Menu. Uses the server's saved queue, so the pill shows
+    /// without playing anything.
+    func testRightFromTheSidebarGoesIntoThePage() {
+        app.launchEnvironment = Self.demoEnvironment
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Keep spinning"].waitForExistence(timeout: 30),
+                      "Home didn't finish loading from the demo server")
+        XCTAssertTrue(miniPlayer.waitForExistence(timeout: 10), "no saved queue on the server, so no Now Playing pill")
+
+        // At launch, while the sidebar is open (earlier tvOS kept it closed).
+        if sidebarHasFocus {
+            press(.right, pause: 0.8)
+            XCTAssertTrue(focused.exists && !miniPlayer.hasFocus && !sidebarHasFocus,
+                          "at launch, Right from the sidebar didn't go into the page; focused: \(focused.debugDescription)")
+        }
+        XCTAssertTrue(waitUntil(timeout: 15) { self.focused.exists && !self.sidebarHasFocus },
+                      "focus didn't reach Home's content after launch; focused: \(focused.debugDescription)")
+
+        // After Menu opens the sidebar.
+        press(.menu, pause: 1)
+        XCTAssertTrue(sidebarHasFocus, "Menu didn't open the sidebar; focused: \(focused.debugDescription)")
+        press(.right, pause: 0.8)
+        XCTAssertTrue(focused.exists && !miniPlayer.hasFocus && !sidebarHasFocus,
+                      "after Menu, Right from the sidebar didn't go into the page; focused: \(focused.debugDescription)")
+
+        // The pill is still reachable from the page.
+        for _ in 0..<6 where !miniPlayer.hasFocus { press(.up, pause: 0.6) }
+        XCTAssertTrue(miniPlayer.hasFocus, "Up didn't reach Now Playing from the page; focused: \(focused.debugDescription)")
+    }
 }

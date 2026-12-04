@@ -19,6 +19,9 @@ struct ContentView: View {
     @Environment(\.resetFocus) private var resetFocus
     @Environment(\.scenePhase) private var scenePhase
     @State private var continueOffer: AudioPlayerService.ContinueOffer?
+    /// Set while focus is on a page or the Now Playing pill; nil while it's
+    /// in the sidebar (see the pill's `.disabled`).
+    @FocusedValue(\.isOutsideSidebar) private var focusIsOutsideSidebar
 
     enum AppTab: Hashable {
         case home, artists, genres, songs, playlists, starred, search, settings
@@ -36,40 +39,48 @@ struct ContentView: View {
                 Tab(value: AppTab.search, role: .search) {
                     SearchView(goHome: { selectedTab = .home })
                         .id(appState.activeServerID)
+                        .focusedValue(\.isOutsideSidebar, true)
                 }
 
                 Tab("Home", systemImage: "house", value: AppTab.home) {
                     HomeView(isSelectedTab: selectedTab == .home)
                         .id(appState.activeServerID)
+                        .focusedValue(\.isOutsideSidebar, true)
                 }
 
                 Tab("Artists", systemImage: "person", value: AppTab.artists) {
                     ArtistsView()
                         .id(appState.activeServerID)
+                        .focusedValue(\.isOutsideSidebar, true)
                 }
 
                 Tab("Genres", systemImage: "guitars", value: AppTab.genres) {
                     GenresView()
                         .id(appState.activeServerID)
+                        .focusedValue(\.isOutsideSidebar, true)
                 }
 
                 Tab("Tracks", systemImage: "music.note", value: AppTab.songs) {
                     SongsView()
                         .id(appState.activeServerID)
+                        .focusedValue(\.isOutsideSidebar, true)
                 }
 
                 Tab("Playlists", systemImage: "music.note.list", value: AppTab.playlists) {
                     PlaylistsView()
                         .id(appState.activeServerID)
+                        .focusedValue(\.isOutsideSidebar, true)
                 }
 
                 Tab("Favourites", systemImage: "bookmark", value: AppTab.starred) {
                     StarredView()
                         .id(appState.activeServerID)
+                        .focusedValue(\.isOutsideSidebar, true)
                 }
 
                 Tab("Settings", systemImage: "gearshape", value: AppTab.settings) {
                     SettingsView()
+                        .focusedValue(\.isOutsideSidebar, true)
                 }
             }
             .tabViewStyle(.sidebarAdaptable)
@@ -100,6 +111,14 @@ struct ContentView: View {
                         // the sidebar never sees it). Return to the page
                         // instead; from there Menu opens the sidebar as usual.
                         .onExitCommand { resetFocus(in: contentFocus) }
+                        // Out of reach while focus is in the sidebar (open at
+                        // launch on tvOS 27.2, and after Menu): it sits level
+                        // with the sidebar's first items, and tvOS disables the
+                        // page while the sidebar is open, so Right went to the
+                        // pill instead of into the page, and Down from it went
+                        // back to the sidebar. Up reaches it from the page.
+                        .focusedValue(\.isOutsideSidebar, true)
+                        .disabled(focusIsOutsideSidebar == nil)
                         .padding(.trailing, AppLayout.horizontalPadding)
                         .transition(.opacity)
                     }
@@ -203,6 +222,12 @@ struct ContentView: View {
             }
         }
     }
+}
+
+extension FocusedValues {
+    /// True while a page or the Now Playing pill has focus; nil (unset)
+    /// while focus is in the sidebar, which isn't ours to mark.
+    @Entry var isOutsideSidebar: Bool?
 }
 
 /// Switches to the Settings tab — for empty states (e.g. no server
