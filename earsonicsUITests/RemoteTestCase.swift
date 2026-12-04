@@ -38,14 +38,22 @@ class RemoteTestCase: XCTestCase {
     func launchToHome(extraEnvironment: [String: String] = [:]) {
         app.launchEnvironment = Self.demoEnvironment.merging(extraEnvironment) { $1 }
         app.launch()
-        // A short settle only: launch used to strand focus on the hidden
-        // sidebar for ~8s (Select ignored, Menu exiting the app); Home now
-        // claims focus as soon as its first shelf exists, so these tests also
-        // guard that fix.
         XCTAssertTrue(app.staticTexts["Keep spinning"].waitForExistence(timeout: 30),
                       "Home didn't finish loading from the demo server")
-        Thread.sleep(forTimeInterval: 2)
-        XCTAssertTrue(waitUntil(timeout: 10) { self.focused.exists }, "nothing took focus after launch")
+        // Wait for focus to reach Home's content. tvOS 27.2 opens the sidebar
+        // at launch, with Home highlighted, and closes it by itself after
+        // about 5 s; until then Select only moves focus into Home (as in
+        // Apple's apps) and Menu during the closing animation finds nothing
+        // focused. Earlier tvOS kept the sidebar hidden, and Home took focus
+        // as soon as its shelves appeared.
+        XCTAssertTrue(waitUntil(timeout: 15) { self.focused.exists && !self.sidebarHasFocus },
+                      "focus didn't reach Home's content after launch; focused: \(focused.debugDescription)")
+    }
+
+    /// Whether something in the sidebar has focus, open or not.
+    var sidebarHasFocus: Bool {
+        app.collectionViews["Sidebar"].descendants(matching: .any)
+            .matching(NSPredicate(format: "hasFocus == true")).count > 0
     }
 
     // MARK: - Steps
@@ -73,10 +81,18 @@ class RemoteTestCase: XCTestCase {
     /// On an artist page, moves down from the header buttons into the album
     /// grid and opens the first album.
     func openFirstAlbumFromArtistPage() {
+        // The albums load after the buttons (slowly, from the demo server),
+        // and Down does nothing until they're there.
+        XCTAssertTrue(waitUntil(timeout: 20) {
+            self.app.buttons.matching(NSPredicate(format: "label CONTAINS ', '")).allElementsBoundByIndex
+                .contains { $0.frame.minY > 400 }
+        }, "the page's albums didn't load")
         for _ in 0..<4 {
             press(.down)
             if focused.frame.minY > 400 { break }
         }
+        // Never Select while still on the buttons: that would press Play.
+        XCTAssertGreaterThan(focused.frame.minY, 400, "Down didn't reach the albums; focused: \(focused.debugDescription)")
         press(.select)
         waitFor(app.buttons["Play next"], "album page didn't open from the artist page")
     }
