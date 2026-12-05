@@ -163,6 +163,13 @@ nonisolated final class CachingResourceLoaderDelegate: NSObject,
 
     func resourceLoader(_ resourceLoader: AVAssetResourceLoader,
                         shouldWaitForLoadingOfRequestedResource loadingRequest: AVAssetResourceLoadingRequest) -> Bool {
+        // The player can still ask after `invalidate` (its item was just
+        // replaced, e.g. scrubbing restarted the stream). Starting a task on
+        // the invalidated session would raise an exception and crash.
+        if invalidated {
+            loadingRequest.finishLoading(with: NSError(domain: "earsonics.audioloader", code: -999))
+            return true
+        }
         if let fillError {
             loadingRequest.finishLoading(with: fillError)
             return true

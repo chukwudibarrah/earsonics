@@ -992,7 +992,9 @@ public final class AudioPlayerService: NSObject {
     }
 
     public func seek(to seconds: Double) {
-        guard transitionState != .crossfading else { return }
+        // AVPlayer raises an exception (a crash) for a seek to an invalid
+        // time, and a NaN would get past every check below.
+        guard transitionState != .crossfading, seconds.isFinite else { return }
         let target = max(seconds, 0)
         if restartStreamIfNeeded(at: target) { return }
         // Before a restored track is ready, just change where it will start.
