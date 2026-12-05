@@ -39,48 +39,48 @@ struct ContentView: View {
                 Tab(value: AppTab.search, role: .search) {
                     SearchView(goHome: { selectedTab = .home })
                         .id(appState.activeServerID)
-                        .focusedValue(\.isOutsideSidebar, true)
+                        .marksPageForFocus()
                 }
 
                 Tab("Home", systemImage: "house", value: AppTab.home) {
                     HomeView(isSelectedTab: selectedTab == .home)
                         .id(appState.activeServerID)
-                        .focusedValue(\.isOutsideSidebar, true)
+                        .marksPageForFocus()
                 }
 
                 Tab("Artists", systemImage: "person", value: AppTab.artists) {
                     ArtistsView()
                         .id(appState.activeServerID)
-                        .focusedValue(\.isOutsideSidebar, true)
+                        .marksPageForFocus()
                 }
 
                 Tab("Genres", systemImage: "guitars", value: AppTab.genres) {
                     GenresView()
                         .id(appState.activeServerID)
-                        .focusedValue(\.isOutsideSidebar, true)
+                        .marksPageForFocus()
                 }
 
                 Tab("Tracks", systemImage: "music.note", value: AppTab.songs) {
                     SongsView()
                         .id(appState.activeServerID)
-                        .focusedValue(\.isOutsideSidebar, true)
+                        .marksPageForFocus()
                 }
 
                 Tab("Playlists", systemImage: "music.note.list", value: AppTab.playlists) {
                     PlaylistsView()
                         .id(appState.activeServerID)
-                        .focusedValue(\.isOutsideSidebar, true)
+                        .marksPageForFocus()
                 }
 
                 Tab("Favourites", systemImage: "bookmark", value: AppTab.starred) {
                     StarredView()
                         .id(appState.activeServerID)
-                        .focusedValue(\.isOutsideSidebar, true)
+                        .marksPageForFocus()
                 }
 
                 Tab("Settings", systemImage: "gearshape", value: AppTab.settings) {
                     SettingsView()
-                        .focusedValue(\.isOutsideSidebar, true)
+                        .marksPageForFocus()
                 }
             }
             .tabViewStyle(.sidebarAdaptable)
@@ -228,6 +228,16 @@ extension FocusedValues {
     /// True while a page or the Now Playing pill has focus; nil (unset)
     /// while focus is in the sidebar, which isn't ours to mark.
     @Entry var isOutsideSidebar: Bool?
+}
+
+extension View {
+    /// Marks a page, so focus on it counts as outside the sidebar (see the
+    /// Now Playing pill's `.disabled` in ContentView). Needed on each tab and
+    /// on every page a tab pushes: pushed pages don't see the tab's value,
+    /// and without it Up couldn't reach Now Playing from them.
+    func marksPageForFocus() -> some View {
+        focusedValue(\.isOutsideSidebar, true)
+    }
 }
 
 /// Switches to the Settings tab — for empty states (e.g. no server

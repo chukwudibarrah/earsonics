@@ -88,6 +88,7 @@ struct HomeView: View {
             // Destination registered here — triggered by navPath.append(album)
             .navigationDestination(for: Album.self) { album in
                 AlbumDetailView(album: album)
+                    .marksPageForFocus()
             }
             .task { await vm.loadHome() }
             .refreshable { await vm.loadHome() }

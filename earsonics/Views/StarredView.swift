@@ -130,9 +130,11 @@ struct StarredView: View {
             }
             .navigationDestination(for: Album.self) { album in
                 AlbumDetailView(album: album)
+                    .marksPageForFocus()
             }
             .navigationDestination(for: Artist.self) { artist in
                 ArtistDetailView(artist: artist)
+                    .marksPageForFocus()
             }
             .task { await loadStarred() }
         }

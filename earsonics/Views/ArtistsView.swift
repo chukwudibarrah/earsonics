@@ -97,9 +97,11 @@ struct ArtistsView: View {
             }
             .navigationDestination(for: Artist.self) { artist in
                 ArtistDetailView(artist: artist)
+                    .marksPageForFocus()
             }
             .navigationDestination(for: Album.self) { album in
                 AlbumDetailView(album: album)
+                    .marksPageForFocus()
             }
         }
         .task { if vm.artists.isEmpty { await vm.loadArtists() } }

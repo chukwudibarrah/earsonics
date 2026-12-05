@@ -61,9 +61,11 @@ struct GenresView: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Genre.self) { genre in
                 GenreDetailView(genre: genre)
+                    .marksPageForFocus()
             }
             .navigationDestination(for: Album.self) { album in
                 AlbumDetailView(album: album)
+                    .marksPageForFocus()
             }
         }
         .task { if genres.isEmpty { await load() } }

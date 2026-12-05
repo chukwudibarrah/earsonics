@@ -71,6 +71,7 @@ struct PlaylistsView: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Playlist.self) { playlist in
                 PlaylistDetailView(playlist: playlist)
+                    .marksPageForFocus()
             }
             // Re-runs when returning from a playlist, picking up renames and
             // track-count changes.
