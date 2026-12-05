@@ -71,6 +71,18 @@ struct DemoServerIntegrationTests {
                 || response.expectedContentLength == Int64(size))
     }
 
+    /// Lyrics from the server decode into lines (they used to decode as none:
+    /// the lines arrive under "line"). Uses a demo song with lyrics.
+    @Test func structuredLyricsHaveLines() async throws {
+        // A library without this song (your own test server) has nothing to check.
+        guard let song = try await SubsonicClient.shared.search(query: "Demon Seed", server: demo).songs
+            .first(where: { $0.title == "Demon Seed" }) else { return }
+        let lyrics = try await SubsonicClient.shared.getLyricsBySongId(id: song.id, server: demo)
+        let first = try #require(lyrics.first, "no lyrics for “Demon Seed”")
+        #expect((first.lines?.count ?? 0) > 10)
+        #expect(first.lines?.contains { $0.value == "Nine Inch Nails" } == true)
+    }
+
     /// The reply to a stream request, without its body.
     private func streamHeaders(_ song: Song, quality: StreamQuality, timeOffset: Int) async throws -> HTTPURLResponse {
         let url = try #require(SubsonicClient.shared.streamURL(songId: song.id, quality: quality,

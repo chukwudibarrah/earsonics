@@ -14,9 +14,9 @@ struct LyricsView: View {
     let onSeek: (Double) -> Void
     let onDismiss: () -> Void
 
-    /// Time-synced lyrics, if the server has them.
+    /// Time-synced lyrics, if the server has them, with their offset applied.
     private var syncedLines: [StructuredLyrics.Line]? {
-        guard let lines = structured.first(where: { $0.synced == true })?.lines, !lines.isEmpty else { return nil }
+        guard let lines = structured.first(where: { $0.synced == true })?.timedLines, !lines.isEmpty else { return nil }
         return lines
     }
 
