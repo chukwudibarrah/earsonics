@@ -77,7 +77,9 @@ final class NowPlayingUITests: XCTestCase {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         if springboard.buttons["Not Now"].waitForExistence(timeout: 4) { springboard.buttons["Not Now"].tap() }
 
-        app.buttons.matching(identifier: "albumCard").firstMatch.tap()
+        let album = app.buttons.matching(identifier: "albumCard").firstMatch
+        XCTAssertTrue(album.waitForExistence(timeout: 20), "no albums on Home")
+        album.tap()
         let play = app.buttons["Play"]
         XCTAssertTrue(play.waitForExistence(timeout: 15))
         XCTAssertTrue(waitUntil(15) { play.isEnabled })
