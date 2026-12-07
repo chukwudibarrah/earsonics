@@ -76,7 +76,8 @@ struct LyricsPanel: View {
         isLoading = true
         defer { isLoading = false }
         let structured = (try? await SubsonicClient.shared.getLyricsBySongId(id: song.id)) ?? []
-        if let lines = structured.first(where: { $0.synced == true })?.lines, !lines.isEmpty {
+        // Timed with the lyrics' offset applied.
+        if let lines = structured.first(where: { $0.synced == true })?.timedLines, !lines.isEmpty {
             synced = lines
         } else if let lines = structured.first?.lines, !lines.isEmpty {
             plain = lines.map(\.value).joined(separator: "\n")

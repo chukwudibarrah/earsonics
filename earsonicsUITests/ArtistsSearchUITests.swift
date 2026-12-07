@@ -21,7 +21,12 @@ final class ArtistsSearchUITests: RemoteTestCase {
 
         // Searching for something that isn't there shows the no-match message.
         press(.select, pause: 1.5)
-        field.typeText("zzqqxx")
+        // The full-screen keyboard has its own field on tvOS 27.2 (the
+        // page's isn't on screen while it shows), so type into whichever
+        // field it brought up.
+        let entry = app.textFields.firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 5), "the keyboard didn't open")
+        entry.typeText("zzqqxx")
         press(.menu, pause: 1.5)   // leave the keyboard
         XCTAssertTrue(app.staticTexts["No artists match “zzqqxx”"].waitForExistence(timeout: 5),
                       "searching didn't filter the list")

@@ -13,23 +13,24 @@ public nonisolated enum StreamQuality: String, CaseIterable, Identifiable, Senda
 
     public var id: String { rawValue }
 
+    /// The MP3 bit rate (kbps) the server converts to; nil for the original.
+    public var maxBitRate: Int? {
+        switch self {
+        case .original: return nil
+        case .mp3_320:  return 320
+        case .mp3_192:  return 192
+        }
+    }
+
     /// `stream.view` query parameters for this quality.
     public var streamParams: [URLQueryItem] {
-        switch self {
-        case .original:
-            return [URLQueryItem(name: "format", value: "raw")]
-        case .mp3_320:
-            return [URLQueryItem(name: "format", value: "mp3"),
-                    URLQueryItem(name: "maxBitRate", value: "320"),
-                    // Ask the server for an estimated Content-Length; on-the-fly
-                    // transcodes are otherwise chunked with no length, which the
-                    // player needs in order to schedule playback.
-                    URLQueryItem(name: "estimateContentLength", value: "true")]
-        case .mp3_192:
-            return [URLQueryItem(name: "format", value: "mp3"),
-                    URLQueryItem(name: "maxBitRate", value: "192"),
-                    URLQueryItem(name: "estimateContentLength", value: "true")]
-        }
+        guard let maxBitRate else { return [URLQueryItem(name: "format", value: "raw")] }
+        return [URLQueryItem(name: "format", value: "mp3"),
+                URLQueryItem(name: "maxBitRate", value: "\(maxBitRate)"),
+                // Ask the server for an estimated Content-Length; on-the-fly
+                // transcodes are otherwise chunked with no length, which the
+                // player needs in order to schedule playback.
+                URLQueryItem(name: "estimateContentLength", value: "true")]
     }
 
     /// Short tag used in the cache key so a track cached at one quality is never

@@ -77,14 +77,33 @@ final class NowPlayingUITests: XCTestCase {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         if springboard.buttons["Not Now"].waitForExistence(timeout: 4) { springboard.buttons["Not Now"].tap() }
 
-        app.buttons.matching(identifier: "albumCard").firstMatch.tap()
+        let album = app.buttons.matching(identifier: "albumCard").firstMatch
+        XCTAssertTrue(album.waitForExistence(timeout: 20), "no albums on Home")
+        album.tap()
         let play = app.buttons["Play"]
         XCTAssertTrue(play.waitForExistence(timeout: 15))
         XCTAssertTrue(waitUntil(15) { play.isEnabled })
-        // The album's first songs, from its track list ("Title, Artist, 3:55").
+        // The album's first four songs, from its track list ("Title, Artist,
+        // 3:55"). The list only has the rows on screen (three on an iPhone,
+        // below the cover), so scroll down for the rest, then back to Play.
         let tracks = app.buttons.matching(NSPredicate(format: "label MATCHES '.*, [0-9]+:[0-9]{2}$'"))
-        XCTAssertGreaterThan(tracks.count, 3, "an album with fewer than four songs")
-        let titles = (0..<4).map { tracks.element(boundBy: $0).label.components(separatedBy: ", ").first ?? "" }
+        var rows: [String] = []
+        for _ in 0..<6 {
+            for label in tracks.allElementsBoundByIndex.map(\.label) where !rows.contains(label) {
+                rows.append(label)
+            }
+            if rows.count > 3 { break }
+            app.swipeUp(velocity: .slow)
+        }
+        XCTAssertGreaterThan(rows.count, 3, "an album with fewer than four songs")
+        let titles = rows.prefix(4).map { $0.components(separatedBy: ", ").first ?? "" }
+        // Back up to Play, clear of the navigation bar: a swipe can stop with
+        // it under the bar, where XCTest still calls it hittable but a tap
+        // goes to the bar.
+        let navigationBar = app.navigationBars.firstMatch
+        let playIsClear = { play.isHittable && play.frame.minY >= navigationBar.frame.maxY }
+        for _ in 0..<8 where !playIsClear() { app.swipeDown(velocity: .slow) }
+        XCTAssertTrue(playIsClear(), "couldn't scroll back to Play; Play: \(play.frame), bar: \(navigationBar.frame)")
         let miniPlayer = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH 'Now playing:'")).firstMatch
         play.tapToPlay(showing: miniPlayer)

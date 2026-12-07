@@ -1,3 +1,12 @@
+## 2.2: Faster seeking, synced lyrics & Apple TV navigation
+
+- **Seeking far ahead no longer waits.** At an MP3 quality, jumping far into a song that hasn't downloaded that far used to wait until the download got there (about 15 seconds on a home network). The server now starts the song again from the new position, so it carries on in a couple of seconds. The same goes for picking up a saved queue partway through a song. Needs a server that supports it (Navidrome does); others work as before. Original quality, downloads and songs already on the device were already instant.
+- **Synced lyrics now show.** Lyrics that follow the song never appeared: the app misread how servers send them and fell back to plain lyrics. Synced lyrics now follow the song on Apple TV, iPhone and iPad (tap a line to jump to it), timed with any offset the lyrics carry.
+- **Apple TV: Right from the sidebar goes into the page.** With the sidebar open (when the app starts, and after pressing Menu), Right went to the Now Playing button at the top, and Down from there went back to the sidebar. It now goes into the page; Up still reaches Now Playing from every page.
+- **Apple TV: steadier scrubbing.** Two ways the app could quit while scrubbing are fixed.
+- **iPhone and iPad: named "earsonics" on the Home Screen.** Since 2.1 it was "earsonics Dev", the name meant only for development builds.
+- **Tests:** the Apple TV UI tests work with tvOS 27.2, which opens the sidebar when the app starts, and cover Right from the sidebar and Up to Now Playing from every kind of page. New tests for seeking (when to restart and where), servers that ignore the new position, and lyrics, including against the demo server.
+
 ## 2.1.1: Crash fix
 
 - **No more crashes when playing or changing servers.** On the latest Apple TV software (tvOS 27.2), the app could quit while starting a song or switching to another server. The app's colours could only be worked out on the main thread, and the system now sometimes works them out in the background while it draws the screen. They now work out safely either way. The same fix is in the iPhone and iPad app.

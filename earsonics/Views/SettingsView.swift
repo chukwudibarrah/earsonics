@@ -255,12 +255,15 @@ struct SettingsView: View {
             .padding(.horizontal, AppLayout.horizontalPadding)
             .padding(.top, AppLayout.contentTopPadding)
             .navigationDestination(for: SettingsRoute.self) { route in
-                switch route {
-                case .servers: ServerManagementView()
-                case .addServer: ServerEditView(mode: .add)
-                case .editServer(let server): ServerEditView(mode: .edit(server))
-                case .choice(let choice): SettingsChoiceList(choice: choice)
+                Group {
+                    switch route {
+                    case .servers: ServerManagementView()
+                    case .addServer: ServerEditView(mode: .add)
+                    case .editServer(let server): ServerEditView(mode: .edit(server))
+                    case .choice(let choice): SettingsChoiceList(choice: choice)
+                    }
                 }
+                .marksPageForFocus()
             }
         }
         .task { await refreshCacheSizes() }

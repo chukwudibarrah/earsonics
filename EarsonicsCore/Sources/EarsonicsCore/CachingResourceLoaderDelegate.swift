@@ -1,5 +1,6 @@
 // EarsonicsCore/CachingResourceLoaderDelegate.swift
 import AVFoundation
+import Synchronization
 import UniformTypeIdentifiers
 
 /// Streams a song through AVFoundation while writing it to `AudioCache`.
@@ -28,6 +29,10 @@ nonisolated final class CachingResourceLoaderDelegate: NSObject,
     private let songId: String
     private let serverID: UUID
     private let quality: StreamQuality
+    /// Seconds into the song the stream was asked to start (Subsonic
+    /// `timeOffset`, see `StreamRestart`). A stream that starts partway isn't
+    /// the whole song, so it's never stored as the song's cached copy.
+    private let timeOffset: Int
     private let seedContentType: String?
     private let seedSuffix: String?
     private let seedSize: Int64?
@@ -39,8 +44,17 @@ nonisolated final class CachingResourceLoaderDelegate: NSObject,
     private let tempURL: URL
     private var writeHandle: FileHandle?
     private var readHandle: FileHandle?
-    private var downloadedLength: Int64 = 0
-    private var expectedLength: Int64?
+    private var downloadedLength: Int64 = 0 {
+        didSet { publishProgress() }
+    }
+    private var expectedLength: Int64? {
+        didSet { publishProgress() }
+    }
+
+    /// `downloadedLength` and `expectedLength`, readable from any thread (the
+    /// player reads them on the main actor; see `downloadedFraction`).
+    private let progress = Mutex<(downloaded: Int64, expected: Int64?)>((0, nil))
+    private let ignoredOffset = Mutex(false)
 
     private var cacheFillTask: URLSessionDataTask?
     private var cacheFillStarted = false
@@ -58,12 +72,13 @@ nonisolated final class CachingResourceLoaderDelegate: NSObject,
     /// (it needs `self` as its delegate), before the object is shared.
     private var session: URLSession!
 
-    init(realURL: URL, songId: String, serverID: UUID, quality: StreamQuality,
+    init(realURL: URL, songId: String, serverID: UUID, quality: StreamQuality, timeOffset: Int = 0,
          contentType: String?, suffix: String?, size: Int64?) {
         self.realURL = realURL
         self.songId = songId
         self.serverID = serverID
         self.quality = quality
+        self.timeOffset = timeOffset
         self.seedContentType = contentType
         self.seedSuffix = suffix
         self.seedSize = size
@@ -74,6 +89,8 @@ nonisolated final class CachingResourceLoaderDelegate: NSObject,
             .appendingPathComponent("dl-\(UUID().uuidString).tmp")
         FileManager.default.createFile(atPath: tempURL.path, contents: nil)
         super.init()
+        // Property observers don't run for the assignment above.
+        publishProgress()
         writeHandle = try? FileHandle(forWritingTo: tempURL)
         readHandle = try? FileHandle(forReadingFrom: tempURL)
 
@@ -84,6 +101,38 @@ nonisolated final class CachingResourceLoaderDelegate: NSObject,
         opQueue.underlyingQueue = loaderQueue
         opQueue.maxConcurrentOperationCount = 1
         session = URLSession(configuration: cfg, delegate: self, delegateQueue: opQueue)
+    }
+
+    /// How much of the stream the sequential download has fetched, from 0 to
+    /// 1; nil until its length is known. Everything fetched can be played
+    /// straight away, so a seek within it doesn't wait.
+    var downloadedFraction: Double? {
+        progress.withLock { progress in
+            guard let expected = progress.expected, expected > 0 else { return nil }
+            return min(Double(progress.downloaded) / Double(expected), 1)
+        }
+    }
+
+    /// True once the server has answered a stream asked to start partway
+    /// with the whole file from the top: it ignores `timeOffset` for a file it
+    /// doesn't convert. Played as if it started partway, the song would be
+    /// heard from the start with the wrong time showing, so the item fails
+    /// instead (and this is set first), and the player streams the whole song.
+    var ignoredTimeOffset: Bool { ignoredOffset.withLock { $0 } }
+
+    /// Whether a reply is the song's file as it is, rather than a conversion:
+    /// a conversion is made as it's sent, so it can't offer byte ranges, and
+    /// it's almost never exactly the file's size.
+    private static func isUnconvertedFile(_ response: URLResponse, fileSize: Int64?) -> Bool {
+        let ranges = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Accept-Ranges")?.lowercased()
+        if let ranges, ranges.contains("bytes") { return true }
+        if let fileSize, fileSize > 0, response.expectedContentLength == fileSize { return true }
+        return false
+    }
+
+    private func publishProgress() {
+        let downloaded = downloadedLength, expected = expectedLength
+        progress.withLock { $0 = (downloaded, expected) }
     }
 
     /// Cancels all work and cleans up. Must be called by the owner when the
@@ -114,6 +163,13 @@ nonisolated final class CachingResourceLoaderDelegate: NSObject,
 
     func resourceLoader(_ resourceLoader: AVAssetResourceLoader,
                         shouldWaitForLoadingOfRequestedResource loadingRequest: AVAssetResourceLoadingRequest) -> Bool {
+        // The player can still ask after `invalidate` (its item was just
+        // replaced, e.g. scrubbing restarted the stream). Starting a task on
+        // the invalidated session would raise an exception and crash.
+        if invalidated {
+            loadingRequest.finishLoading(with: NSError(domain: "earsonics.audioloader", code: -999))
+            return true
+        }
         if let fillError {
             loadingRequest.finishLoading(with: fillError)
             return true
@@ -266,6 +322,13 @@ nonisolated final class CachingResourceLoaderDelegate: NSObject,
                 completionHandler(.cancel)
                 return
             }
+            if timeOffset > 0, Self.isUnconvertedFile(response, fileSize: seedSize) {
+                ignoredOffset.withLock { $0 = true }
+                fillError = NSError(domain: "earsonics.audioloader", code: -1,
+                                    userInfo: [NSLocalizedDescriptionKey: "The server can't start this song partway."])
+                completionHandler(.cancel)
+                return
+            }
             if expectedLength == nil {
                 let length = response.expectedContentLength
                 if length > 0 { expectedLength = length }
@@ -323,7 +386,7 @@ nonisolated final class CachingResourceLoaderDelegate: NSObject,
             } else {
                 complete = true
             }
-            if complete {
+            if complete && timeOffset == 0 {
                 stored = true
                 let temp = tempURL, sid = songId, server = serverID, q = quality
                 let ext = AudioCache.fileExtension(quality: quality, songSuffix: seedSuffix, contentType: seedContentType)
