@@ -95,12 +95,15 @@ public final class LibraryStore {
         case (.artist, false): try await client.unstar(artistId: id)
         }
         starChanges[StarKey(kind: kind, id: id)] = starred
+        // The Lock Screen's favourite button shows the playing song's.
+        if kind == .song { AudioPlayerService.shared.updateRemoteModes() }
     }
 
     /// Flips a star from a button, saying so if the server refuses.
     public func toggleStar(_ kind: StarKind, id: String, isStarred: Bool) async {
         do {
             try await setStarred(!isStarred, kind, id: id)
+            Messages.shared.showConfirmation(isStarred ? "Removed from Favourites" : "Added to Favourites")
         } catch {
             Messages.shared.showFailure(isStarred ? "remove it from Favourites" : "add it to Favourites", error)
         }

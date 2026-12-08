@@ -123,7 +123,16 @@ private struct MainTabs: View {
             NowPlayingView()
                 .environment(\.openRoute) { route in open(route) }
                 .navigationTransition(.zoom(sourceID: "nowPlaying", in: nowPlayingZoom))
+                // Now Playing covers the app's own banner and can't show an
+                // alert from behind, so it has its own: "Added to …" and
+                // "Already in playlist" from its Add to Playlist menu.
+                .overlay(alignment: .top) { MessageBanner(identifier: "nowPlaying.message") }
+                .playlistAddConfirmation()
         }
+        // Asks before adding duplicates to a playlist (it never did on
+        // iPhone and iPad: the add silently waited for an answer). Now
+        // Playing asks while it's open.
+        .playlistAddConfirmation(isActive: !showsNowPlaying)
         // Back in the app and not playing: offer what another device was
         // playing, if it's newer (see `AudioPlayerService.continueOffer`).
         // Also checks each minute while open and idle, since the app may
@@ -208,6 +217,8 @@ struct MiniPlayer: View {
                     }
                 }
                 Spacer(minLength: 4)
+                // Compact (the tab bar minimised by scrolling), Previous
+                // leaves too little room for the title; Next still fits.
                 if placement != .inline {
                     // Restarts the song, or goes back one if it's just begun.
                     Button("Previous", systemImage: "backward.fill") { player.skipPrevious() }
@@ -217,10 +228,8 @@ struct MiniPlayer: View {
                     player.togglePlayPause()
                 }
                 .font(.title3)
-                if placement != .inline {
-                    Button("Next", systemImage: "forward.fill") { player.skipNext() }
-                        .font(.title3)
-                }
+                Button("Next", systemImage: "forward.fill") { player.skipNext() }
+                    .font(.title3)
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.plain)
@@ -238,6 +247,9 @@ struct MiniPlayer: View {
 
 /// The app-wide message (an action's outcome, or why it failed).
 private struct MessageBanner: View {
+    /// Tells the UI tests which banner they see (the app's own stays in the
+    /// element tree, hidden, while Now Playing covers it).
+    var identifier = "message"
     private let messages = Messages.shared
 
     var body: some View {
@@ -250,6 +262,7 @@ private struct MessageBanner: View {
                 .padding(.top, 8)
                 .transition(.move(edge: .top).combined(with: .opacity))
                 .allowsHitTesting(false)
+                .accessibilityIdentifier(identifier)
         }
     }
 }

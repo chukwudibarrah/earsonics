@@ -333,6 +333,209 @@ final class NowPlayingUITests: XCTestCase {
         XCTAssertFalse(timerStatus.exists, "the sleep timer didn't clear")
     }
 
+    /// With the tab bar minimised (scrolled down), the mini player is
+    /// compact, and still has Next, not only Play/Pause. (Previous would
+    /// leave too little room for the title.)
+    @MainActor
+    func testCompactMiniPlayerHasNext() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        addTeardownBlock { @MainActor in app.terminate() }
+        app.launchEnvironment = [
+            "EARSONICS_UITEST_SERVER_URL": TestServer.details.url,
+            "EARSONICS_UITEST_USERNAME": TestServer.details.username,
+            "EARSONICS_UITEST_PASSWORD": TestServer.details.password,
+            "EARSONICS_UITEST_CLEAR_LOCAL_QUEUE": "1",
+        ]
+        app.launchArguments = ["-queueLaunchBehaviour", "startFresh", "-syncQueueWithServer", "NO"]
+        app.launch()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        if springboard.buttons["Not Now"].waitForExistence(timeout: 4) { springboard.buttons["Not Now"].tap() }
+
+        let album = app.buttons.matching(identifier: "albumCard").firstMatch
+        XCTAssertTrue(album.waitForExistence(timeout: 20), "no albums on Home")
+        album.tap()
+        let play = app.buttons["Play"]
+        XCTAssertTrue(play.waitForExistence(timeout: 15))
+        XCTAssertTrue(waitUntil(15) { play.isEnabled })
+        let miniPlayer = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH 'Now playing:'")).firstMatch
+        play.tapToPlay(showing: miniPlayer)
+        XCTAssertTrue(miniPlayer.waitForExistence(timeout: 20))
+
+        // Scroll the album down: the tab bar minimises, the mini player goes compact.
+        for _ in 0..<3 { app.swipeUp(velocity: .fast) }
+        Thread.sleep(forTimeInterval: 1)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "Compact mini player"
+        shot.lifetime = .keepAlways
+        add(shot)
+
+        let next = app.buttons["Next"]
+        XCTAssertTrue(next.exists && next.isHittable, "no Next in the compact mini player")
+        let before = miniPlayer.label
+        next.tap()
+        XCTAssertTrue(waitUntil(15) { miniPlayer.label != before }, "Next didn't move on; still \(before)")
+        // The test needs no more sound. (The album's own Play is "Pause" too.)
+        let pause = app.buttons.matching(identifier: "Pause").firstMatch
+        if pause.waitForExistence(timeout: 10) { pause.tap() }
+    }
+
+    /// From Now Playing, Add to Playlist says what happened: the message
+    /// shows over Now Playing (it used to be hidden behind it), and adding a
+    /// song the playlist already has asks first (it never asked on iPhone,
+    /// and nothing happened). Uses a playlist of its own, deleted afterwards.
+    @MainActor
+    func testAddToPlaylistFromNowPlayingSaysWhatHappened() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        addTeardownBlock { @MainActor in app.terminate() }
+        let name = "earsonics UI test \(UUID().uuidString.prefix(6))"
+        addTeardownBlock {
+            // Remove the playlist from the shared demo server, whatever happened.
+            let response = try? await DemoServerAPI.call("getPlaylists.view")
+            let playlists = (response?["playlists"] as? [String: Any])?["playlist"] as? [[String: Any]] ?? []
+            for playlist in playlists where playlist["name"] as? String == name {
+                if let id = playlist["id"] as? String { _ = try? await DemoServerAPI.call("deletePlaylist.view", [("id", id)]) }
+            }
+        }
+        app.launchEnvironment = [
+            "EARSONICS_UITEST_SERVER_URL": TestServer.details.url,
+            "EARSONICS_UITEST_USERNAME": TestServer.details.username,
+            "EARSONICS_UITEST_PASSWORD": TestServer.details.password,
+            "EARSONICS_UITEST_CLEAR_LOCAL_QUEUE": "1",
+        ]
+        app.launchArguments = ["-queueLaunchBehaviour", "startFresh", "-syncQueueWithServer", "NO"]
+        app.launch()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        if springboard.buttons["Not Now"].waitForExistence(timeout: 4) { springboard.buttons["Not Now"].tap() }
+
+        let album = app.buttons.matching(identifier: "albumCard").firstMatch
+        XCTAssertTrue(album.waitForExistence(timeout: 20), "no albums on Home")
+        album.tap()
+        let play = app.buttons["Play"]
+        XCTAssertTrue(play.waitForExistence(timeout: 15))
+        XCTAssertTrue(waitUntil(15) { play.isEnabled })
+        let miniPlayer = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH 'Now playing:'")).firstMatch
+        play.tapToPlay(showing: miniPlayer)
+        XCTAssertTrue(miniPlayer.waitForExistence(timeout: 20))
+        miniPlayer.tap()
+        let playPause = app.buttons["nowPlaying.playPause"]
+        XCTAssertTrue(playPause.waitForExistence(timeout: 10), "Now Playing didn't open")
+        playPause.tap()   // pause: the test needs no sound
+
+        // The menu lists every playlist (the demo has many), so an item can
+        // be below the bottom until the menu is scrolled.
+        let menu = app.collectionViews.containing(.button, identifier: "music.note.list").firstMatch
+        func scrollMenu(to item: XCUIElement) {
+            for _ in 0..<15 where !(item.exists && item.isHittable) { menu.swipeUp(velocity: .slow) }
+        }
+
+        // A new playlist with the song: the message shows over Now Playing.
+        let addToPlaylist = app.buttons["Add to Playlist"].firstMatch
+        XCTAssertTrue(addToPlaylist.waitForExistence(timeout: 5))
+        addToPlaylist.tap()
+        let newPlaylist = app.buttons["New Playlist…"]
+        scrollMenu(to: newPlaylist)
+        newPlaylist.tap()
+        let nameField = app.alerts["New Playlist"].textFields.firstMatch
+        XCTAssertTrue(nameField.waitForExistence(timeout: 5))
+        nameField.typeText(name)
+        app.alerts["New Playlist"].buttons["Create"].tap()
+        // Now Playing's own banner: the app's, behind it, is in the element tree too.
+        let message = app.staticTexts["nowPlaying.message"]
+        XCTAssertTrue(waitUntil(10) { message.exists && message.label == "Created “\(name)”" },
+                      "no message over Now Playing after creating the playlist")
+
+        // The same song again: it asks, rather than doing nothing.
+        let entry = app.buttons[name]
+        for _ in 0..<3 where !(entry.exists && entry.isHittable) {
+            addToPlaylist.tap()
+            XCTAssertTrue(menu.waitForExistence(timeout: 5), "the playlist menu didn't open")
+            scrollMenu(to: entry)
+            if entry.exists && entry.isHittable { break }
+            // Not there yet (the list reloads after creating): close and retry.
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap()
+            Thread.sleep(forTimeInterval: 2)
+        }
+        XCTAssertTrue(entry.exists && entry.isHittable, "the new playlist isn't in the menu")
+        entry.tap()
+        let question = app.alerts["Already in Playlist"]
+        XCTAssertTrue(question.waitForExistence(timeout: 10), "adding a song the playlist has didn't ask")
+        question.buttons["Cancel"].tap()
+        XCTAssertFalse(question.exists)
+    }
+
+    /// Favouriting and downloading say they worked: a song's download from
+    /// its menu (start and removal), and its favourite from Now Playing
+    /// (added and removed, leaving the demo account as it was).
+    @MainActor
+    func testQuietActionsAreConfirmed() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        addTeardownBlock { @MainActor in app.terminate() }
+        app.launchEnvironment = [
+            "EARSONICS_UITEST_SERVER_URL": TestServer.details.url,
+            "EARSONICS_UITEST_USERNAME": TestServer.details.username,
+            "EARSONICS_UITEST_PASSWORD": TestServer.details.password,
+            "EARSONICS_UITEST_CLEAR_LOCAL_QUEUE": "1",
+        ]
+        app.launchArguments = ["-queueLaunchBehaviour", "startFresh", "-syncQueueWithServer", "NO"]
+        app.launch()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        if springboard.buttons["Not Now"].waitForExistence(timeout: 4) { springboard.buttons["Not Now"].tap() }
+
+        let album = app.buttons.matching(identifier: "albumCard").firstMatch
+        XCTAssertTrue(album.waitForExistence(timeout: 20), "no albums on Home")
+        album.tap()
+        let play = app.buttons["Play"]
+        XCTAssertTrue(play.waitForExistence(timeout: 15))
+        XCTAssertTrue(waitUntil(15) { play.isEnabled })
+
+        // Download the first song from its menu, then remove it.
+        let track = app.buttons.matching(NSPredicate(format: "label MATCHES '.*, [0-9]+:[0-9]{2}$'")).firstMatch
+        XCTAssertTrue(track.waitForExistence(timeout: 10), "no songs on the album page")
+        let title = track.label.components(separatedBy: ", ").first ?? ""
+        let message = app.staticTexts["message"]
+        track.press(forDuration: 1.2)
+        // The menu's Download, not the album's own (downloadButton).
+        let download = app.buttons.matching(NSPredicate(format: "label == 'Download' AND identifier != 'downloadButton'")).firstMatch
+        XCTAssertTrue(download.waitForExistence(timeout: 5), "the song's menu has no Download")
+        download.tap()
+        XCTAssertTrue(waitUntil(5) { message.exists && message.label == "Downloading “\(title)”" },
+                      "no message after Download; message: \(message.exists ? message.label : "none")")
+        track.press(forDuration: 1.2)
+        let remove = app.buttons["Remove Download"]
+        XCTAssertTrue(remove.waitForExistence(timeout: 5), "the song's menu has no Remove Download")
+        remove.tap()
+        XCTAssertTrue(waitUntil(5) { message.exists && message.label == "Removed “\(title)” from Downloads" },
+                      "no message after Remove Download; message: \(message.exists ? message.label : "none")")
+
+        // Favourite from Now Playing, then undo it.
+        let miniPlayer = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH 'Now playing:'")).firstMatch
+        play.tapToPlay(showing: miniPlayer)
+        XCTAssertTrue(miniPlayer.waitForExistence(timeout: 20))
+        miniPlayer.tap()
+        let playPause = app.buttons["nowPlaying.playPause"]
+        XCTAssertTrue(playPause.waitForExistence(timeout: 10), "Now Playing didn't open")
+        playPause.tap()   // pause: the test needs no sound
+        let add = app.buttons["Add to Favourites"].firstMatch, removeFavourite = app.buttons["Remove from Favourites"].firstMatch
+        XCTAssertTrue(waitUntil(5) { add.exists || removeFavourite.exists }, "no favourite button in Now Playing")
+        let wasFavourite = removeFavourite.exists
+        let nowPlayingMessage = app.staticTexts["nowPlaying.message"]
+        for expected in wasFavourite ? ["Removed from Favourites", "Added to Favourites"]
+                                     : ["Added to Favourites", "Removed from Favourites"] {
+            (expected == "Added to Favourites" ? add : removeFavourite).tap()
+            XCTAssertTrue(waitUntil(10) { nowPlayingMessage.exists && nowPlayingMessage.label == expected },
+                          "expected “\(expected)”; message: \(nowPlayingMessage.exists ? nowPlayingMessage.label : "none")")
+            // The next message is the same text only if the button didn't change; wait for it to.
+            let next = expected == "Added to Favourites" ? removeFavourite : add
+            XCTAssertTrue(next.waitForExistence(timeout: 5), "the favourite button didn't change")
+        }
+    }
+
     @MainActor
     private func waitUntil(_ timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)

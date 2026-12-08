@@ -399,12 +399,31 @@ public final class AudioPlayerService: NSObject {
             for _ in 0..<RepeatMode.allCases.count where self.repeatMode != wanted { self.cycleRepeat() }
             return .success
         }
+        #if os(iOS)
+        // Favourite on the Lock Screen and in Control Center. (On Apple TV
+        // the focused heart on Now Playing does this.)
+        cc.likeCommand.addTarget { [weak self] _ in
+            guard let song = self?.currentSong else { return .noActionableNowPlayingItem }
+            let starred = LibraryStore.shared.isStarred(.song, id: song.id, fetched: song.starred)
+            Task { await LibraryStore.shared.toggleStar(.song, id: song.id, isStarred: starred) }
+            return .success
+        }
+        #endif
         updateRemoteModes()
     }
 
-    /// Shows the current shuffle and repeat modes on system controls.
-    private func updateRemoteModes() {
+    /// Shows the current shuffle and repeat modes on system controls, and
+    /// (iPhone/iPad) whether the song is a favourite. `LibraryStore` calls
+    /// this when a song's favourite changes anywhere in the app.
+    func updateRemoteModes() {
         let cc = MPRemoteCommandCenter.shared()
+        #if os(iOS)
+        let favourite = currentSong.map { LibraryStore.shared.isStarred(.song, id: $0.id, fetched: $0.starred) } ?? false
+        cc.likeCommand.isEnabled = currentSong != nil
+        cc.likeCommand.isActive = favourite
+        cc.likeCommand.localizedTitle = favourite ? "Remove from Favourites" : "Add to Favourites"
+        cc.likeCommand.localizedShortTitle = "Favourite"
+        #endif
         cc.changeShuffleModeCommand.currentShuffleType = isShuffled ? .items : .off
         cc.changeRepeatModeCommand.currentRepeatType = switch repeatMode {
         case .off: .off

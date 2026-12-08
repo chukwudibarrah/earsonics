@@ -13,6 +13,8 @@ struct EarsonicsPhoneApp: App {
     init() {
         // Registers the Siri phrases (and the playlists they can name).
         EarsonicsShortcuts.updateAppShortcutParameters()
+        // Say when quiet actions worked ("Added to Favourites").
+        Messages.shared.confirmsActions = true
     }
 
     var body: some Scene {

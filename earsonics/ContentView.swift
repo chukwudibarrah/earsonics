@@ -173,24 +173,7 @@ struct ContentView: View {
         // No global .tint(): buttons stay neutral while idle and only take
         // the accent when focused (AccentPillButtonStyle / accentFocusRing)
         .environment(\.appAccent, appState.accentColor)
-        .alert(
-            playlistAdder.pending?.title ?? "",
-            isPresented: Binding(
-                get: { playlistAdder.pending != nil },
-                set: { if !$0 { playlistAdder.pending = nil } }
-            ),
-            presenting: playlistAdder.pending
-        ) { add in
-            if add.newSongIDs.isEmpty {
-                Button("Add Anyway") { playlistAdder.confirm(add, includeDuplicates: true) }
-            } else {
-                Button("Add \(add.newSongIDs.count) New Only") { playlistAdder.confirm(add, includeDuplicates: false) }
-                Button("Add All \(add.songIDs.count)") { playlistAdder.confirm(add, includeDuplicates: true) }
-            }
-            Button("Cancel", role: .cancel) { playlistAdder.pending = nil }
-        } message: { add in
-            Text(add.message)
-        }
+        .playlistAddConfirmation()
         // Back in the app and not playing: offer what another device was
         // playing, if it's newer (see `AudioPlayerService.continueOffer`).
         // Also checks each minute while open and idle: an Apple TV app

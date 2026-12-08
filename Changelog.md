@@ -1,3 +1,11 @@
+## 2.2.1: Clearer feedback on iPhone and iPad
+
+- **Adding a song that's already in a playlist asks first.** On iPhone and iPad nothing happened: the question was only ever shown on Apple TV. It now asks whether to add it anyway (or, for several songs, just the new ones).
+- **You can see that it worked.** "Added to …", "Couldn't add …" and the like now show over Now Playing too (they were hidden behind it), and favouriting and downloading say so: "Added to Favourites", "Downloading …", "Removed … from Downloads".
+- **Favourite from the Lock Screen** and Control Center, for the song that's playing.
+- **Next in the small player.** When the tab bar shrinks as you scroll, the player beside it now has Next as well as Play/Pause.
+- **Tests:** iPhone and iPad tests for each of these, including that adding a song twice asks (using a playlist of their own, deleted afterwards).
+
 ## 2.2: Faster seeking, synced lyrics & Apple TV navigation
 
 - **Seeking far ahead no longer waits.** At an MP3 quality, jumping far into a song that hasn't downloaded that far used to wait until the download got there (about 15 seconds on a home network). The server now starts the song again from the new position, so it carries on in a couple of seconds. The same goes for picking up a saved queue partway through a song. Needs a server that supports it (Navidrome does); others work as before. Original quality, downloads and songs already on the device were already instant.
