@@ -467,6 +467,75 @@ final class NowPlayingUITests: XCTestCase {
         XCTAssertFalse(question.exists)
     }
 
+    /// Favouriting and downloading say they worked: a song's download from
+    /// its menu (start and removal), and its favourite from Now Playing
+    /// (added and removed, leaving the demo account as it was).
+    @MainActor
+    func testQuietActionsAreConfirmed() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        addTeardownBlock { @MainActor in app.terminate() }
+        app.launchEnvironment = [
+            "EARSONICS_UITEST_SERVER_URL": TestServer.details.url,
+            "EARSONICS_UITEST_USERNAME": TestServer.details.username,
+            "EARSONICS_UITEST_PASSWORD": TestServer.details.password,
+            "EARSONICS_UITEST_CLEAR_LOCAL_QUEUE": "1",
+        ]
+        app.launchArguments = ["-queueLaunchBehaviour", "startFresh", "-syncQueueWithServer", "NO"]
+        app.launch()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        if springboard.buttons["Not Now"].waitForExistence(timeout: 4) { springboard.buttons["Not Now"].tap() }
+
+        let album = app.buttons.matching(identifier: "albumCard").firstMatch
+        XCTAssertTrue(album.waitForExistence(timeout: 20), "no albums on Home")
+        album.tap()
+        let play = app.buttons["Play"]
+        XCTAssertTrue(play.waitForExistence(timeout: 15))
+        XCTAssertTrue(waitUntil(15) { play.isEnabled })
+
+        // Download the first song from its menu, then remove it.
+        let track = app.buttons.matching(NSPredicate(format: "label MATCHES '.*, [0-9]+:[0-9]{2}$'")).firstMatch
+        XCTAssertTrue(track.waitForExistence(timeout: 10), "no songs on the album page")
+        let title = track.label.components(separatedBy: ", ").first ?? ""
+        let message = app.staticTexts["message"]
+        track.press(forDuration: 1.2)
+        // The menu's Download, not the album's own (downloadButton).
+        let download = app.buttons.matching(NSPredicate(format: "label == 'Download' AND identifier != 'downloadButton'")).firstMatch
+        XCTAssertTrue(download.waitForExistence(timeout: 5), "the song's menu has no Download")
+        download.tap()
+        XCTAssertTrue(waitUntil(5) { message.exists && message.label == "Downloading “\(title)”" },
+                      "no message after Download; message: \(message.exists ? message.label : "none")")
+        track.press(forDuration: 1.2)
+        let remove = app.buttons["Remove Download"]
+        XCTAssertTrue(remove.waitForExistence(timeout: 5), "the song's menu has no Remove Download")
+        remove.tap()
+        XCTAssertTrue(waitUntil(5) { message.exists && message.label == "Removed “\(title)” from Downloads" },
+                      "no message after Remove Download; message: \(message.exists ? message.label : "none")")
+
+        // Favourite from Now Playing, then undo it.
+        let miniPlayer = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH 'Now playing:'")).firstMatch
+        play.tapToPlay(showing: miniPlayer)
+        XCTAssertTrue(miniPlayer.waitForExistence(timeout: 20))
+        miniPlayer.tap()
+        let playPause = app.buttons["nowPlaying.playPause"]
+        XCTAssertTrue(playPause.waitForExistence(timeout: 10), "Now Playing didn't open")
+        playPause.tap()   // pause: the test needs no sound
+        let add = app.buttons["Add to Favourites"].firstMatch, removeFavourite = app.buttons["Remove from Favourites"].firstMatch
+        XCTAssertTrue(waitUntil(5) { add.exists || removeFavourite.exists }, "no favourite button in Now Playing")
+        let wasFavourite = removeFavourite.exists
+        let nowPlayingMessage = app.staticTexts["nowPlaying.message"]
+        for expected in wasFavourite ? ["Removed from Favourites", "Added to Favourites"]
+                                     : ["Added to Favourites", "Removed from Favourites"] {
+            (expected == "Added to Favourites" ? add : removeFavourite).tap()
+            XCTAssertTrue(waitUntil(10) { nowPlayingMessage.exists && nowPlayingMessage.label == expected },
+                          "expected “\(expected)”; message: \(nowPlayingMessage.exists ? nowPlayingMessage.label : "none")")
+            // The next message is the same text only if the button didn't change; wait for it to.
+            let next = expected == "Added to Favourites" ? removeFavourite : add
+            XCTAssertTrue(next.waitForExistence(timeout: 5), "the favourite button didn't change")
+        }
+    }
+
     @MainActor
     private func waitUntil(_ timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)

@@ -124,7 +124,10 @@ struct SettingsView: View {
                         Button("Remove All Downloads", role: .destructive) { confirmsRemoveDownloads = true }
                             .confirmationDialog("Remove all downloads?", isPresented: $confirmsRemoveDownloads,
                                                 titleVisibility: .visible) {
-                                Button("Remove All", role: .destructive) { DownloadStore.shared.removeAll(serverID: server.id) }
+                                Button("Remove All", role: .destructive) {
+                                    DownloadStore.shared.removeAll(serverID: server.id)
+                                    Messages.shared.showConfirmation("Removed all downloads")
+                                }
                             } message: {
                                 Text("Frees \(downloadSummary) on this device. Your library isn’t changed.")
                             }

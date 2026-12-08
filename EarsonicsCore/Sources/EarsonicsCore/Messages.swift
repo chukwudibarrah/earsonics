@@ -11,6 +11,10 @@ public final class Messages {
     public static let shared = Messages()
 
     public private(set) var banner: String?
+    /// Also confirm actions that succeed quietly, such as favouriting. The
+    /// iPhone/iPad app turns this on; on Apple TV the focused button shows
+    /// the change.
+    public var confirmsActions = false
     @ObservationIgnored private var hideTask: Task<Void, Never>?
 
     public func show(_ message: String) {
@@ -21,6 +25,12 @@ public final class Messages {
             guard !Task.isCancelled else { return }
             self?.banner = nil
         }
+    }
+
+    /// Confirms an action that succeeded, if the app wants that (see
+    /// `confirmsActions`).
+    public func showConfirmation(_ message: String) {
+        if confirmsActions { show(message) }
     }
 
     /// "Couldn't <action>." plus the reason, for a failed action. A request

@@ -43,7 +43,10 @@ struct CollectionDownloadButton: View {
                     }
                 }
                 .confirmationDialog("Remove the download?", isPresented: $confirmsRemove, titleVisibility: .visible) {
-                    Button("Remove Download", role: .destructive) { store.remove(saved, serverID: server.id) }
+                    Button("Remove Download", role: .destructive) {
+                        store.remove(saved, serverID: server.id)
+                        Messages.shared.showConfirmation("Removed “\(saved.name)” from Downloads")
+                    }
                 } message: {
                     Text("It stays in your library to stream.")
                 }
@@ -51,6 +54,7 @@ struct CollectionDownloadButton: View {
                 Button("Download", systemImage: "arrow.down.circle") {
                     guard let collection, let server else { return }
                     store.download(songs, as: collection, server: server)
+                    Messages.shared.showConfirmation("Downloading “\(collection.name)”")
                 }
                 .disabled(songs.isEmpty || collection == nil)
             }
@@ -119,10 +123,12 @@ struct SongDownloadMenuItem: View {
             if DownloadStore.shared.state(songId: song.id, serverID: server.id) == .none {
                 Button("Download", systemImage: "arrow.down.circle") {
                     DownloadStore.shared.download([song], server: server)
+                    Messages.shared.showConfirmation("Downloading “\(song.title)”")
                 }
             } else {
                 Button("Remove Download", systemImage: "minus.circle", role: .destructive) {
                     DownloadStore.shared.remove(songId: song.id, serverID: server.id)
+                    Messages.shared.showConfirmation("Removed “\(song.title)” from Downloads")
                 }
             }
         }
@@ -201,7 +207,10 @@ struct DownloadsView: View {
                     Button("Remove All Downloads", role: .destructive) { confirmsRemoveAll = true }
                         .frame(maxWidth: .infinity)
                         .confirmationDialog("Remove all downloads?", isPresented: $confirmsRemoveAll, titleVisibility: .visible) {
-                            Button("Remove All", role: .destructive) { store.removeAll(serverID: server.id) }
+                            Button("Remove All", role: .destructive) {
+                                store.removeAll(serverID: server.id)
+                                Messages.shared.showConfirmation("Removed all downloads")
+                            }
                         } message: {
                             Text("Frees \(bytes(index.totalBytes)). Your library isn’t changed.")
                         }
@@ -264,6 +273,7 @@ private struct CollectionRow: View {
         .contextMenu {
             Button("Remove Download", systemImage: "minus.circle", role: .destructive) {
                 DownloadStore.shared.remove(collection, serverID: serverID)
+                Messages.shared.showConfirmation("Removed “\(collection.name)” from Downloads")
             }
         }
     }
@@ -302,7 +312,10 @@ struct DownloadedCollectionView: View {
         }
         .confirmationDialog("Remove the download?", isPresented: $confirmsRemove, titleVisibility: .visible) {
             Button("Remove Download", role: .destructive) {
-                if let serverID { DownloadStore.shared.remove(collection, serverID: serverID) }
+                if let serverID {
+                    DownloadStore.shared.remove(collection, serverID: serverID)
+                    Messages.shared.showConfirmation("Removed “\(collection.name)” from Downloads")
+                }
                 dismiss()
             }
         }
