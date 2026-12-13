@@ -141,6 +141,8 @@ struct ArtistDetailView: View {
     @Environment(\.appAccent) private var appAccent
     @State private var albums: [Album] = []
     @State private var isLoading = true
+    /// The albums didn't load: there may be some, so it doesn't say none.
+    @State private var loadFailed = false
     @State private var isFetchingTracks = false
     @State private var fetchErrorOccurred = false
     
@@ -213,6 +215,9 @@ struct ArtistDetailView: View {
                     // Albums grid
                     if isLoading {
                         ProgressView().frame(maxWidth: .infinity)
+                    } else if albums.isEmpty {
+                        Text(loadFailed ? "Couldn’t load the albums." : "No albums by this artist on your server.")
+                            .foregroundColor(.secondary)
                     } else {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 350), spacing: 10)], spacing: 50) {
                             ForEach(albums) { album in
@@ -235,8 +240,10 @@ struct ArtistDetailView: View {
                 isLoading = true
                 do {
                     albums = try await SubsonicClient.shared.getArtistAlbums(artistId: artist.id)
+                    loadFailed = false
                 } catch {
                     albums = []
+                    loadFailed = true
                     Messages.shared.showFailure("load \(artist.name)’s albums", error)
                 }
                 isLoading = false

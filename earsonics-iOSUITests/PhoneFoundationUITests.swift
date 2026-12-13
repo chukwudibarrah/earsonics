@@ -96,6 +96,42 @@ final class PhoneFoundationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Resume"].waitForExistence(timeout: 10), "pausing didn't offer Resume")
     }
 
+    /// Songs lists the whole library by title (it showed the server's order,
+    /// by artist): its first rows are the library's first songs by title,
+    /// worked out here from every page the server has.
+    @MainActor
+    func testSongsAreInTitleOrder() async throws {
+        continueAfterFailure = true   // async: a failure can't stop the test (see RemoteTestCase)
+        let expected = try await DemoServerAPI.firstSongTitles(4)
+        let first = try XCTUnwrap(expected.first, "the server has no songs")
+
+        let app = await MainActor.run { () -> XCUIApplication in
+            let app = XCUIApplication()
+            app.launchEnvironment = [
+                "EARSONICS_UITEST_SERVER_URL": TestServer.details.url,
+                "EARSONICS_UITEST_USERNAME": TestServer.details.username,
+                "EARSONICS_UITEST_PASSWORD": TestServer.details.password,
+                "EARSONICS_UITEST_CLEAR_LOCAL_QUEUE": "1",
+            ]
+            app.launchArguments = ["-queueLaunchBehaviour", "startFresh", "-syncQueueWithServer", "NO"]
+            app.launch()
+            return app
+        }
+        addTeardownBlock { @MainActor in app.terminate() }
+        await MainActor.run {
+            dismissSystemAlerts()
+            app.tab("Library").tap()
+            let songsRow = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Songs'")).firstMatch
+            XCTAssertTrue(songsRow.waitForExistence(timeout: 15), "no Songs row in Library")
+            songsRow.tap()
+            let firstRow = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", first + ", ")).firstMatch
+            XCTAssertTrue(firstRow.waitForExistence(timeout: 60), "the first song by title, “\(first)”, isn't showing")
+            let rows = app.buttons.matching(NSPredicate(format: "label MATCHES '.*, [0-9]+:[0-9]{2}$'"))
+            let shown = rows.allElementsBoundByIndex.prefix(4).map { $0.label.components(separatedBy: ", ").first ?? "" }
+            XCTAssertEqual(shown, Array(expected), "Songs isn't in title order")
+        }
+    }
+
     /// Choosing Search opens its field (it once hid under the navigation
     /// bar until the page was pulled down), and typing finds the library.
     @MainActor

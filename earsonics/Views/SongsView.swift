@@ -12,7 +12,9 @@ struct SongsView: View {
     var body: some View {
         NavigationStack {
             if vm.isLoading && vm.songs.isEmpty {
-                FocusableProgressView(title: "Loading songs...")
+                // The whole library loads before it can be sorted (see `LibrarySongs`).
+                FocusableProgressView(title: vm.loadedCount == 0 ? "Loading songs..."
+                                                                  : "Loading songs... \(vm.loadedCount.formatted())")
             } else if vm.songs.isEmpty {
                 VStack(spacing: 16) {
                     Image(systemName: vm.error == nil ? "music.note" : "wifi.exclamationmark")
@@ -44,16 +46,15 @@ struct SongsView: View {
                                 if isThisPlaying {
                                     appState.player.togglePlayPause()
                                 } else {
-                                    appState.player.load(songs: vm.songs, startIndex: 0, shuffle: false)
+                                    appState.player.load(songs: LibrarySongs.queue(vm.songs, from: 0), startIndex: 0,
+                                                         shuffle: false)
                                     PlaySource.shared.record("tracks")
                                 }
                             } label: {
                                 PlayToggleLabel(isThisPlaying: isThisPlaying)
                             }
                             Button {
-                                appState.player.load(songs: vm.songs, startIndex: Int.random(in: vm.songs.indices),
-                                                     shuffle: true)
-                                PlaySource.shared.record("tracks")
+                                Task { await vm.shuffleLibrary() }
                             } label: {
                                 Label("Shuffle play", systemImage: "shuffle")
                             }
@@ -64,25 +65,7 @@ struct SongsView: View {
                         LazyVStack(spacing: 2) {
                             ForEach(Array(vm.songs.enumerated()), id: \.element.id) { idx, song in
                                 SongRow(song: song, index: idx, contextSongs: vm.songs, playlists: playlists, showTrackNumber: false,
-                                        source: "tracks")
-                            }
-
-                            if vm.hasMore {
-                                Button {
-                                    Task { await vm.loadNextPage() }
-                                } label: {
-                                    if vm.isLoading {
-                                        ProgressView().padding()
-                                    } else {
-                                        Text("Load more")
-                                            .frame(maxWidth: .infinity)
-                                            .padding()
-                                            .cardSurface(cornerRadius: 10)
-                                    }
-                                }
-                                .buttonStyle(CardlessButtonStyle())
-                                .padding(.top, 20)
-                                .onAppear { Task { await vm.loadNextPage() } }
+                                        source: "tracks", queueLimit: LibrarySongs.queueLimit)
                             }
                         }
                         .padding(.horizontal, AppLayout.horizontalPadding)
@@ -93,7 +76,7 @@ struct SongsView: View {
             }
         }
         .task {
-            if vm.songs.isEmpty { await vm.loadNextPage() }
+            if vm.songs.isEmpty { await vm.reload() }
             await LibraryStore.shared.loadPlaylists()
         }
     }
@@ -102,60 +85,41 @@ struct SongsView: View {
 @MainActor
 @Observable
 final class SongsViewModel {
+    /// Every song, by title (see `LibrarySongs`).
     var songs: [Song] = []
     var isLoading = false
-    var hasMore = true
+    /// Songs arrived so far, while loading.
+    var loadedCount = 0
     /// Message from the last failed load, shown when there are no songs.
     var error: String?
 
-    @ObservationIgnored private var currentOffset = 0
-    private let pageSize = 1000
-    private let fixedQuery = "" // empty query to match everything
-
-    /// Starts over from the first page.
+    /// Loads the whole library again.
     func reload() async {
         guard !isLoading else { return }
-        songs = []
-        currentOffset = 0
-        hasMore = true
-        await loadNextPage()
-    }
-
-    func loadNextPage() async {
-        guard !isLoading && hasMore else { return }
-        
         isLoading = true
-        defer { isLoading = false }
+        loadedCount = 0
         error = nil
-
+        defer { isLoading = false }
         do {
-            let result = try await SubsonicClient.shared.search(
-                query: fixedQuery,
-                artistCount: 0,
-                albumCount: 0,
-                songCount: pageSize,
-                songOffset: currentOffset,
-                server: nil
-            )
-            
-            let newSongs = result.songs
-            if newSongs.isEmpty {
-                hasMore = false
-                return
-            }
-            
-            self.songs.append(contentsOf: newSongs)
-            self.currentOffset += pageSize
-            
-            if newSongs.count < pageSize {
-                hasMore = false
-            }
+            songs = try await LibrarySongs.loadAll { [weak self] count in self?.loadedCount = count }
         } catch {
             // Only the localized description: a URLError's full description
             // includes the request URL, which carries the auth token and salt.
             Logger(subsystem: "com.wonderworks.earsonics", category: "library")
-                .error("Failed to fetch paginated tracks: \(error.localizedDescription, privacy: .public)")
+                .error("Failed to fetch tracks: \(error.localizedDescription, privacy: .public)")
             self.error = error.localizedDescription
+        }
+    }
+
+    /// From the whole library, not just the list's first songs.
+    func shuffleLibrary() async {
+        do {
+            let picks = try await LibrarySongs.shuffled()
+            guard !picks.isEmpty else { return }
+            AudioPlayerService.shared.load(songs: picks, startIndex: 0, shuffle: true)
+            PlaySource.shared.record("tracks")
+        } catch {
+            Messages.shared.showFailure("shuffle your music", error)
         }
     }
 }

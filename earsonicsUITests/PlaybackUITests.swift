@@ -67,6 +67,28 @@ final class PlaybackUITests: RemoteTestCase {
 
     /// A list's Play becomes Pause while that list plays, then Resume once
     /// paused (Tracks: a mix, known by its page rather than an album).
+    /// Tracks lists the whole library by title (it showed the server's
+    /// order, by artist). Silent: nothing plays.
+    func testTracksAreInTitleOrder() async throws {
+        continueAfterFailure = true   // async: a failure can't stop the test (see RemoteTestCase)
+        let expected = try await DemoServerAPI.firstSongTitles(3)
+        let first = try XCTUnwrap(expected.first, "the server has no songs")
+        await MainActor.run {
+            app.launchArguments = ["-queueLaunchBehaviour", "startFresh", "-syncQueueWithServer", "NO"]
+            launchToHome()
+            selectTabFromRoot("Tracks")
+            // Rows are labelled with the title first.
+            let rows = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", first))
+            XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 60), "the first song by title, “\(first)”, isn't showing")
+            let shown = app.buttons.allElementsBoundByIndex
+                .filter { $0.frame.minY > 300 && !["Play", "Pause", "Resume", "Shuffle play"].contains($0.label) }
+                .prefix(3).map(\.label)
+            for (title, label) in zip(expected, shown) {
+                XCTAssertTrue(label.hasPrefix(title), "Tracks isn't in title order: expected “\(title)”, got “\(label)”")
+            }
+        }
+    }
+
     @MainActor
     func testTracksPlayBecomesPause() throws {
         launchToHome()

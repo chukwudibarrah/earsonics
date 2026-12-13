@@ -1,3 +1,11 @@
+## 2.2.2: Songs by title, a real shuffle & no more blank pages
+
+- **Songs (Tracks on Apple TV) is in title order.** It showed songs in the server's own order, which for Navidrome is by artist. The whole list now loads first (with a count while it does), then shows A to Z by title, numbers in order ("Track 2" before "Track 10").
+- **Shuffle picks from your whole library.** On Songs and Tracks it only mixed the songs loaded so far, often just artists from A to about B. It now draws from every artist and album, and carries on when they run out.
+- **Playing from Songs or Tracks** queues that song and the next few hundred, rather than the whole library.
+- **Empty pages say so.** Favourites' Songs, Albums and Artists, Artists, Genres, Recently Played, an artist or genre with no albums, and Home with an empty library now explain what's missing and how to add it, instead of showing a blank page. If a page couldn't load, it says that instead.
+- **Tests:** for the title order and the whole-library shuffle (including against the demo server), and that Songs and Tracks open in title order.
+
 ## 2.2.1: Clearer feedback on iPhone and iPad
 
 - **Adding a song that's already in a playlist asks first.** On iPhone and iPad nothing happened: the question was only ever shown on Apple TV. It now asks whether to add it anyway (or, for several songs, just the new ones).

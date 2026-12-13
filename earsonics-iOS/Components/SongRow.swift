@@ -14,13 +14,20 @@ struct SongRow: View {
     var showsTrackNumber = false
     /// The page, for mix lists (see `PlaySource`).
     var source: String? = nil
+    /// Queues at most this many songs from this one (the whole library's
+    /// list; see `LibrarySongs.queue`). Nil queues all of `songs`.
+    var queueLimit: Int? = nil
     private let player = AudioPlayerService.shared
 
     private var isCurrent: Bool { player.currentSong?.id == song.id }
 
     var body: some View {
         Button {
-            player.load(songs: songs, startIndex: index, context: context)
+            if let queueLimit {
+                player.load(songs: LibrarySongs.queue(songs, from: index, limit: queueLimit), startIndex: 0, context: context)
+            } else {
+                player.load(songs: songs, startIndex: index, context: context)
+            }
             PlaySource.shared.record(source)
         } label: {
             HStack(spacing: 14) {

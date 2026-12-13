@@ -37,6 +37,9 @@ struct AlbumGridView: View {
     @State private var albums: [Album] = []
     @State private var hasMore = true
     @State private var isLoading = false
+    @State private var didLoad = false
+    /// The last load failed: the list may not be empty, so it doesn't say so.
+    @State private var loadFailed = false
 
     private static let pageSize = 60
     private var currentSort: AlbumSort { sort ?? initialSort }
@@ -53,8 +56,18 @@ struct AlbumGridView: View {
             if isLoading { ProgressView().padding() }
         }
         .overlay {
-            if !isLoading && albums.isEmpty {
-                ContentUnavailableView("No albums", systemImage: "square.stack")
+            if didLoad && !loadFailed && !isLoading && albums.isEmpty {
+                switch currentSort {
+                case .recentlyPlayed:
+                    ContentUnavailableView("Nothing played yet", systemImage: "clock",
+                                           description: Text("Albums you play show up here."))
+                case .mostPlayed:
+                    ContentUnavailableView("Nothing played yet", systemImage: "repeat",
+                                           description: Text("The albums you play most show up here."))
+                default:
+                    ContentUnavailableView("No albums", systemImage: "square.stack",
+                                           description: Text("Albums show up here once your server has scanned some music."))
+                }
             }
         }
         .appBackground()
@@ -91,41 +104,87 @@ struct AlbumGridView: View {
             hasMore = page.count == Self.pageSize && currentSort != .random
             let known = Set(albums.map(\.id))
             albums += page.filter { !known.contains($0.id) }
+            loadFailed = false
         } catch {
             hasMore = false
+            loadFailed = true
             Messages.shared.showFailure("load albums", error)
         }
+        didLoad = true
     }
 }
 
-/// Every song, loaded in pages (an empty search lists the whole library).
+/// A Favourites tab with nothing in it yet, and how to add something.
+private struct EmptyFavourites: View {
+    let kind: FavouritesView.Kind
+
+    private var title: String {
+        switch kind {
+        case .songs: "No favourite songs yet"
+        case .albums: "No favourite albums yet"
+        case .artists: "No favourite artists yet"
+        }
+    }
+
+    private var hint: String {
+        switch kind {
+        case .songs: "Tap the heart in Now Playing, or touch and hold a song, to add it here."
+        case .albums: "Tap the heart on an album’s page to add it here."
+        case .artists: "Tap the heart on an artist’s page to add them here."
+        }
+    }
+
+    var body: some View {
+        ContentUnavailableView(title, systemImage: "heart", description: Text(hint))
+            .padding(.top, 60)
+    }
+}
+
+/// Every song, by title (see `LibrarySongs`).
 struct AllSongsView: View {
     @Environment(AppState.self) private var appState
     @State private var songs: [Song] = []
-    @State private var hasMore = true
+    @State private var loadedCount = 0
     @State private var isLoading = false
-    private static let pageSize = 500
+    @State private var didLoad = false
+    @State private var loadFailed = false
 
     var body: some View {
         List {
             Section {
-                PlayShuffleButtons(play: { Playback.play(songs, shuffle: false, context: .mix, source: "allSongs") },
-                                   shuffle: { Playback.play(songs, shuffle: true, context: .mix, source: "allSongs") },
+                PlayShuffleButtons(play: { Playback.play(LibrarySongs.queue(songs, from: 0), shuffle: false,
+                                                         context: .mix, source: "allSongs") },
+                                   shuffle: { Task { await shuffleLibrary() } },
                                    source: "allSongs")
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 12, trailing: 0))
                     .disabled(songs.isEmpty)
             }
             Section {
+                if isLoading {
+                    // The whole library loads before it can be sorted.
+                    HStack(spacing: 12) {
+                        ProgressView()
+                        Text(loadedCount == 0 ? "Loading songs…" : "Loading songs… \(loadedCount.formatted())")
+                            .foregroundStyle(Palette.secondaryText)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .listRowBackground(Color.clear)
+                }
                 ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
-                    SongRow(song: song, index: index, songs: songs, source: "allSongs")
-                        .onAppear { if index == songs.count - 1 { Task { await loadMore() } } }
+                    SongRow(song: song, index: index, songs: songs, source: "allSongs",
+                            queueLimit: LibrarySongs.queueLimit)
                 }
                 .listRowBackground(Palette.card)
-                if isLoading { ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear) }
             }
         }
         .scrollContentBackground(.hidden)
+        .overlay {
+            if didLoad && !loadFailed && !isLoading && songs.isEmpty {
+                ContentUnavailableView("No songs", systemImage: "music.note",
+                                       description: Text("Songs show up here once your server has scanned some music."))
+            }
+        }
         .appBackground()
         .navigationTitle("Songs")
         .task(id: appState.activeServerID) { await reload() }
@@ -133,23 +192,25 @@ struct AllSongsView: View {
     }
 
     private func reload() async {
-        songs = []
-        hasMore = true
-        await loadMore()
-    }
-
-    private func loadMore() async {
-        guard hasMore, !isLoading else { return }
         isLoading = true
+        loadedCount = 0
         defer { isLoading = false }
         do {
-            let page = try await SubsonicClient.shared.search(query: "", artistCount: 0, albumCount: 0,
-                                                              songCount: Self.pageSize, songOffset: songs.count).songs
-            hasMore = page.count == Self.pageSize
-            songs += page
+            songs = try await LibrarySongs.loadAll { count in loadedCount = count }
+            loadFailed = false
         } catch {
-            hasMore = false
+            loadFailed = true
             Messages.shared.showFailure("load songs", error)
+        }
+        didLoad = true
+    }
+
+    /// From the whole library, not just this list's first songs.
+    private func shuffleLibrary() async {
+        do {
+            Playback.play(try await LibrarySongs.shuffled(), shuffle: true, context: .mix, source: "allSongs")
+        } catch {
+            Messages.shared.showFailure("shuffle your music", error)
         }
     }
 }
@@ -160,6 +221,7 @@ struct ArtistListView: View {
     @State private var artists: [Artist] = []
     @State private var filter = ""
     @State private var didLoad = false
+    @State private var loadFailed = false
 
     private var shown: [Artist] {
         filter.isEmpty ? artists : artists.filter { $0.name.localizedCaseInsensitiveContains(filter) }
@@ -185,7 +247,14 @@ struct ArtistListView: View {
         .appBackground()
         .overlay {
             if didLoad && shown.isEmpty {
-                ContentUnavailableView.search(text: filter)
+                if filter.isEmpty {
+                    if !loadFailed {
+                        ContentUnavailableView("No artists", systemImage: "music.mic",
+                                               description: Text("Artists show up here once your server has scanned some music."))
+                    }
+                } else {
+                    ContentUnavailableView.search(text: filter)
+                }
             } else if !didLoad {
                 ProgressView()
             }
@@ -195,7 +264,9 @@ struct ArtistListView: View {
         .task(id: appState.activeServerID) {
             do {
                 artists = try await SubsonicClient.shared.getArtists()
+                loadFailed = false
             } catch {
+                loadFailed = true
                 Messages.shared.showFailure("load artists", error)
             }
             didLoad = true
@@ -208,6 +279,8 @@ struct GenreGridView: View {
     @Environment(AppState.self) private var appState
     @State private var genres: [Genre] = []
     @State private var covers = GenreCovers()
+    @State private var didLoad = false
+    @State private var loadFailed = false
 
     var body: some View {
         ScrollView {
@@ -219,6 +292,14 @@ struct GenreGridView: View {
             }
             .padding()
         }
+        .overlay {
+            if didLoad && !loadFailed && genres.isEmpty {
+                ContentUnavailableView("No genres", systemImage: "guitars",
+                                       description: Text("Genres come from your songs’ tags, once your server has scanned them."))
+            } else if !didLoad {
+                ProgressView()
+            }
+        }
         .appBackground()
         .navigationTitle("Genres")
         .task(id: appState.activeServerID) {
@@ -226,9 +307,12 @@ struct GenreGridView: View {
                 genres = try await SubsonicClient.shared.getGenres()
                     .filter { ($0.songCount ?? 0) > 0 }
                     .sorted { ($0.songCount ?? 0, $1.value) > ($1.songCount ?? 0, $0.value) }
+                loadFailed = false
             } catch {
+                loadFailed = true
                 Messages.shared.showFailure("load genres", error)
             }
+            didLoad = true
         }
     }
 }
@@ -291,6 +375,7 @@ struct FavouritesView: View {
     @State private var albums: [Album] = []
     @State private var artists: [Artist] = []
     @State private var didLoad = false
+    @State private var loadFailed = false
 
     var body: some View {
         ScrollView {
@@ -301,6 +386,10 @@ struct FavouritesView: View {
                 .pickerStyle(.segmented)
 
                 switch kind {
+                case .songs where didLoad && !loadFailed && songs.isEmpty,
+                     .albums where didLoad && !loadFailed && albums.isEmpty,
+                     .artists where didLoad && !loadFailed && artists.isEmpty:
+                    EmptyFavourites(kind: kind)
                 case .songs:
                     if !songs.isEmpty {
                         PlayShuffleButtons(play: { Playback.play(songs, shuffle: false, context: .mix, source: "favourites") },
@@ -340,12 +429,6 @@ struct FavouritesView: View {
             }
             .padding()
         }
-        .overlay {
-            if didLoad && songs.isEmpty && albums.isEmpty && artists.isEmpty {
-                ContentUnavailableView("No favourites yet", systemImage: "heart",
-                                       description: Text("Star songs, albums and artists to find them here."))
-            }
-        }
         .appBackground()
         .navigationTitle("Favourites")
         .task(id: appState.activeServerID) { await load() }
@@ -358,7 +441,9 @@ struct FavouritesView: View {
             songs = starred.songs
             albums = starred.albums
             artists = starred.artists
+            loadFailed = false
         } catch {
+            loadFailed = true
             Messages.shared.showFailure("load Favourites", error)
         }
         didLoad = true
