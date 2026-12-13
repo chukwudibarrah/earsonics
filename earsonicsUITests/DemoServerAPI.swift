@@ -18,6 +18,26 @@ enum DemoServerAPI {
         return json?["subsonic-response"] as? [String: Any] ?? [:]
     }
 
+    /// The library's first songs by title, worked out from every page of an
+    /// empty search, sorted the way the Songs and Tracks lists sort them.
+    static func firstSongTitles(_ count: Int) async throws -> [String] {
+        var songs: [(title: String, artist: String, album: String)] = []
+        for offset in stride(from: 0, to: 100_000, by: 500) {
+            let response = try await call("search3.view", [("query", ""), ("songCount", "500"), ("songOffset", "\(offset)"),
+                                                           ("albumCount", "0"), ("artistCount", "0")])
+            let page = (response["searchResult3"] as? [String: Any])?["song"] as? [[String: Any]] ?? []
+            songs += page.map { ($0["title"] as? String ?? "", $0["artist"] as? String ?? "", $0["album"] as? String ?? "") }
+            if page.count < 500 { break }
+        }
+        return songs.sorted { a, b in
+            for (x, y) in [(a.title, b.title), (a.artist, b.artist), (a.album, b.album)] {
+                let order = x.localizedStandardCompare(y)
+                if order != .orderedSame { return order == .orderedAscending }
+            }
+            return false
+        }.prefix(count).map(\.title)
+    }
+
     /// Entries in the server's "now playing" list reported by earsonics.
     static func earsonicsNowPlaying() async throws -> [[String: Any]] {
         let response = try await call("getNowPlaying.view")

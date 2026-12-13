@@ -176,6 +176,8 @@ struct ArtistDetailView: View {
     @State private var albums: [Album] = []
     @State private var topSongs: [Song] = []
     @State private var isFetching = false
+    @State private var didLoad = false
+    @State private var loadFailed = false
 
     private var shown: Artist? { artist ?? preview }
     private var isStarred: Bool {
@@ -216,6 +218,10 @@ struct ArtistDetailView: View {
                         }
                     }
                 }
+                if didLoad && !loadFailed && albums.isEmpty && topSongs.isEmpty {
+                    ContentUnavailableView("No albums", systemImage: "square.stack",
+                                           description: Text("Your server has no albums by \(shown?.name ?? "this artist")."))
+                }
             }
             .padding()
         }
@@ -230,13 +236,16 @@ struct ArtistDetailView: View {
         async let albums = SubsonicClient.shared.getArtistAlbums(artistId: artistID)
         do {
             self.albums = try await albums.sorted { ($0.year ?? 0) > ($1.year ?? 0) }
+            loadFailed = false
         } catch {
+            loadFailed = true
             Messages.shared.showFailure("load the artist’s albums", error)
         }
         self.artist = try? await artist
         if let name = shown?.name {
             topSongs = Array(((try? await SubsonicClient.shared.getTopSongs(artist: name, count: 5)) ?? []).prefix(5))
         }
+        didLoad = true
     }
 
     /// Every album, oldest first and in track order.
@@ -297,6 +306,8 @@ struct GenreDetailView: View {
     let genre: Genre
     @State private var albums: [Album] = []
     @State private var isFetching = false
+    @State private var didLoad = false
+    @State private var loadFailed = false
 
     var body: some View {
         ScrollView {
@@ -314,6 +325,10 @@ struct GenreDetailView: View {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 14)], spacing: 14) {
                         ForEach(albums) { AlbumCard(album: $0) }
                     }
+                } else if didLoad && !loadFailed {
+                    // Its songs can still play: they just aren't on albums tagged with it.
+                    ContentUnavailableView("No albums", systemImage: "square.stack",
+                                           description: Text("No albums are tagged \(genre.value). Play and Shuffle play its songs."))
                 }
             }
             .padding()
@@ -324,9 +339,12 @@ struct GenreDetailView: View {
         .task(id: genre.value) {
             do {
                 albums = try await SubsonicClient.shared.getAlbumsByGenre(genre: genre.value)
+                loadFailed = false
             } catch {
+                loadFailed = true
                 Messages.shared.showFailure("load \(genre.value) albums", error)
             }
+            didLoad = true
         }
     }
 

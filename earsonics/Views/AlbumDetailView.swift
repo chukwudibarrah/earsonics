@@ -230,9 +230,13 @@ struct SongRow: View {
 
     /// For a mix page (Tracks, Favourites), its name: see `PlaySource`.
     var source: String? = nil
+    /// Queues at most this many songs from this one (Tracks, the whole
+    /// library; see `LibrarySongs.queue`). Nil queues all of `contextSongs`.
+    var queueLimit: Int? = nil
 
-    init(song: Song, index: Int, contextSongs: [Song] = [], playContext: PlayContext = .mix, playlists: [Playlist] = [], showTrackNumber: Bool = true, source: String? = nil, onRemove: (() -> Void)? = nil) {
+    init(song: Song, index: Int, contextSongs: [Song] = [], playContext: PlayContext = .mix, playlists: [Playlist] = [], showTrackNumber: Bool = true, source: String? = nil, queueLimit: Int? = nil, onRemove: (() -> Void)? = nil) {
         self.source = source
+        self.queueLimit = queueLimit
         self.song = song
         self.index = index
         self.contextSongs = contextSongs
@@ -252,7 +256,12 @@ struct SongRow: View {
                 .contextMenu { contextMenuItems }
         } else {
             Button {
-                appState.player.load(songs: contextSongs, startIndex: index, context: playContext)
+                if let queueLimit {
+                    appState.player.load(songs: LibrarySongs.queue(contextSongs, from: index, limit: queueLimit),
+                                         startIndex: 0, context: playContext)
+                } else {
+                    appState.player.load(songs: contextSongs, startIndex: index, context: playContext)
+                }
                 PlaySource.shared.record(source)
             } label: {
                 rowContent

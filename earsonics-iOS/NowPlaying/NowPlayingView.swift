@@ -112,7 +112,7 @@ struct NowPlayingView: View {
                 Spacer(minLength: 12)
                 HStack(spacing: 18) {
                     AddToPlaylistButton(song: song)
-                    FavouriteButton(song: song)
+                    FavouriteButton(song: song, identifier: "nowPlaying.favourite")
                 }
             }
             Scrubber(identifier: "nowPlaying.position")
@@ -141,7 +141,7 @@ struct NowPlayingView: View {
                     Text(song.artist ?? "").font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 8)
-                FavouriteButton(song: song, font: .title3)
+                FavouriteButton(song: song, font: .title3, identifier: "nowPlaying.favourite")
                 Button("Previous", systemImage: "backward.fill") { player.skipPrevious() }
                     .font(.title3)
                     .accessibilityIdentifier("nowPlaying.previous")

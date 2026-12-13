@@ -91,6 +91,12 @@ struct HomeView: View {
         QuickPicks(model: model)
             .padding(.horizontal)
 
+        if model.newest.isEmpty && model.recent.isEmpty && model.random.isEmpty {
+            ContentUnavailableView("Your library is empty", systemImage: "music.note.house",
+                                   description: Text("Albums show up here once your server has scanned some music."))
+                .padding(.top, 20)
+        }
+
         if !model.newest.isEmpty {
             Shelf(title: "Recently Added", subtitle: "Fresh arrivals from your server",
                   seeAll: .section(.recentlyAdded), items: model.newest) { AlbumCard(album: $0) }

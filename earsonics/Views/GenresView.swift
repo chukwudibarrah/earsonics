@@ -142,6 +142,8 @@ struct GenreDetailView: View {
     private let player = AudioPlayerService.shared
     @State private var albums: [Album] = []
     @State private var isLoadingAlbums = true
+    /// The albums didn't load: there may be some, so it doesn't say none.
+    @State private var loadFailed = false
     @State private var isFetchingSongs = false
 
     /// Songs fetched for Play / Shuffle (a genre can have thousands; when
@@ -178,7 +180,12 @@ struct GenreDetailView: View {
 
                 if isLoadingAlbums {
                     ProgressView().frame(maxWidth: .infinity)
-                } else if !albums.isEmpty {
+                } else if albums.isEmpty {
+                    // Its songs can still play: they just aren't on albums tagged with it.
+                    Text(loadFailed ? "Couldn’t load the albums."
+                                    : "No albums are tagged \(genre.value). Play and Shuffle play its songs.")
+                        .foregroundColor(.secondary)
+                } else {
                     Text("Albums").font(.title2).fontWeight(.medium)
                         .foregroundColor(.primary.opacity(0.28))
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 350), spacing: 10)], spacing: 50) {
@@ -201,7 +208,9 @@ struct GenreDetailView: View {
             isLoadingAlbums = true
             do {
                 albums = try await SubsonicClient.shared.getAlbumsByGenre(genre: genre.value)
+                loadFailed = false
             } catch {
+                loadFailed = true
                 Messages.shared.showFailure("load \(genre.value) albums", error)
             }
             isLoadingAlbums = false

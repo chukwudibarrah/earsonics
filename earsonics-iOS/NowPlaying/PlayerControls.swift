@@ -108,6 +108,9 @@ struct TransportControls: View {
 struct FavouriteButton: View {
     let song: Song
     var font: Font = .title2
+    /// For UI tests: the album's heart shares its labels, and the pages
+    /// behind Now Playing stay in the element tree.
+    var identifier = "songFavourite"
     private var isStarred: Bool { LibraryStore.shared.isStarred(.song, id: song.id, fetched: song.starred) }
 
     var body: some View {
@@ -120,6 +123,7 @@ struct FavouriteButton: View {
         .sensoryFeedback(.selection, trigger: isStarred)
         .buttonStyle(.plain)
         .contentTransition(.symbolEffect(.replace))
+        .accessibilityIdentifier(identifier)
     }
 }
 

@@ -521,8 +521,11 @@ final class NowPlayingUITests: XCTestCase {
         let playPause = app.buttons["nowPlaying.playPause"]
         XCTAssertTrue(playPause.waitForExistence(timeout: 10), "Now Playing didn't open")
         playPause.tap()   // pause: the test needs no sound
-        let add = app.buttons["Add to Favourites"].firstMatch, removeFavourite = app.buttons["Remove from Favourites"].firstMatch
-        XCTAssertTrue(waitUntil(5) { add.exists || removeFavourite.exists }, "no favourite button in Now Playing")
+        // Now Playing's own heart: the album page behind it has one with the same labels.
+        let heart = app.buttons["nowPlaying.favourite"].firstMatch
+        let add = app.buttons.matching(NSPredicate(format: "identifier == 'nowPlaying.favourite' AND label == 'Add to Favourites'")).firstMatch
+        let removeFavourite = app.buttons.matching(NSPredicate(format: "identifier == 'nowPlaying.favourite' AND label == 'Remove from Favourites'")).firstMatch
+        XCTAssertTrue(heart.waitForExistence(timeout: 5), "no favourite button in Now Playing")
         let wasFavourite = removeFavourite.exists
         let nowPlayingMessage = app.staticTexts["nowPlaying.message"]
         for expected in wasFavourite ? ["Removed from Favourites", "Added to Favourites"]
