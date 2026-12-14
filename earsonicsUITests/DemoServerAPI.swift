@@ -18,6 +18,13 @@ enum DemoServerAPI {
         return json?["subsonic-response"] as? [String: Any] ?? [:]
     }
 
+    /// An artist's top songs on the server (as the artist page asks for them).
+    static func topSongTitles(artist: String) async throws -> [String] {
+        let response = try await call("getTopSongs.view", [("artist", artist), ("count", "5")])
+        let songs = (response["topSongs"] as? [String: Any])?["song"] as? [[String: Any]] ?? []
+        return songs.compactMap { $0["title"] as? String }
+    }
+
     /// The library's first songs by title, worked out from every page of an
     /// empty search, sorted the way the Songs and Tracks lists sort them.
     static func firstSongTitles(_ count: Int) async throws -> [String] {

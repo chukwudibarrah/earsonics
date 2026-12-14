@@ -83,6 +83,15 @@ struct DemoServerIntegrationTests {
         #expect(first.lines?.contains { $0.value == "Nine Inch Nails" } == true)
     }
 
+    /// A song's radio from the server: the song, then others.
+    @Test func aSongsRadioHasMoreThanTheSong() async throws {
+        let song = try #require(try await SubsonicClient.shared.getRandomSongs(size: 5, server: demo).first)
+        let radio = await Radio.songs(startingWith: song, server: demo)
+        #expect(radio.first?.id == song.id)
+        #expect(radio.count > 1, "nothing followed “\(song.title)”")
+        #expect(Set(radio.map(\.id)).count == radio.count, "a song appears twice")
+    }
+
     /// The reply to a stream request, without its body.
     private func streamHeaders(_ song: Song, quality: StreamQuality, timeOffset: Int) async throws -> HTTPURLResponse {
         let url = try #require(SubsonicClient.shared.streamURL(songId: song.id, quality: quality,

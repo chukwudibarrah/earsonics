@@ -183,7 +183,7 @@ struct AlbumDetailView: View {
                             Button {
                                 appState.player.load(songs: songs, startIndex: idx, context: .album(id: album.id))
                             } label: {
-                                SongRow(song: song, index: idx, playlists: playlists)
+                                SongRow(song: song, index: idx, playContext: .album(id: album.id), playlists: playlists)
                             }
                             .buttonStyle(CardlessButtonStyle())
                         }
@@ -339,6 +339,26 @@ struct SongRow: View {
             appState.player.addToQueue(song)
         } label: {
             Label("Add to queue", systemImage: "text.badge.plus")
+        }
+        Button {
+            Task { await appState.player.startRadio(from: song) }
+        } label: {
+            Label("Start radio", systemImage: "dot.radiowaves.left.and.right")
+        }
+        // Not on the album's own page, where it would go nowhere.
+        if let albumID = song.albumId, playContext != .album(id: albumID) {
+            Button {
+                Task { await TVNavigator.shared.goToAlbum(of: song) }
+            } label: {
+                Label("Go to album", systemImage: "square.stack")
+            }
+        }
+        if song.artistId != nil {
+            Button {
+                Task { await TVNavigator.shared.goToArtist(of: song) }
+            } label: {
+                Label("Go to artist", systemImage: "music.mic")
+            }
         }
         if let onRemove {
             Divider()

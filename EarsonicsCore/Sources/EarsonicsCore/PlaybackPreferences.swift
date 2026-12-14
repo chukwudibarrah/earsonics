@@ -28,6 +28,8 @@ public enum PlaybackPreferences: Sendable {
     /// What plays when this queue runs out. A genre mix carries on with more
     /// from its genre, unless the user chose to stop after mixes.
     public static func continuation(for context: PlayContext) -> QueueContinuation {
+        // A radio is endless by definition.
+        if case .radio = context { return .similarSongs }
         let chosen = continuation(for: context.group)
         return context.genreName != nil && chosen != .stop ? .sameGenre : chosen
     }

@@ -9,8 +9,6 @@ Planned for upcoming versions. Order and contents may change; suggestions are we
 
 ### Features for every platform, as they're ready
 
-- "Go to artist" / "Go to album" from Now Playing and album pages.
-- An artist's top songs, and song "radio".
 - A Top Shelf extension on Apple TV showing recently played and newly added music.
 - Siri on Apple TV: the same requests as on iPhone and iPad.
 - Home Screen widgets: recently played and favourites, with play buttons.

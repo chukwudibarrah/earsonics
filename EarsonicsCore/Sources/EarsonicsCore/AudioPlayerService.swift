@@ -443,6 +443,15 @@ public final class AudioPlayerService: NSObject {
         rebuildPlayerItems()
     }
 
+    /// Plays the song's radio (see `Radio`): the song now, then songs like
+    /// it, carrying on with more like them.
+    public func startRadio(from song: Song) async {
+        guard let srv = server else { return }
+        let songs = await Radio.songs(startingWith: song, server: srv)
+        load(songs: songs, startIndex: 0, context: .radio(songID: song.id))
+        Messages.shared.showConfirmation("Radio from “\(song.title)”")
+    }
+
     // MARK: - Volume normalisation
     /// The song's volume: its Replay Gain tags, else its on-device
     /// measurement, else a safe guess (see `VolumeNormalisation`). The old

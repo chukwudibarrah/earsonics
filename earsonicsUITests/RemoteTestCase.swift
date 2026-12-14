@@ -87,12 +87,18 @@ class RemoteTestCase: XCTestCase {
             self.app.buttons.matching(NSPredicate(format: "label CONTAINS ', '")).allElementsBoundByIndex
                 .contains { $0.frame.minY > 400 }
         }, "the page's albums didn't load")
-        for _ in 0..<4 {
+        // Artist pages can list Top songs first, under their own heading,
+        // with the albums under "Albums"; otherwise the albums come straight
+        // after the buttons.
+        // (Read each time: the page scrolls as focus moves down.)
+        let albumsHeading = app.staticTexts["artist.albumsHeading"]
+        let onAnAlbum = { self.focused.frame.minY > (albumsHeading.exists ? albumsHeading.frame.maxY : 400) }
+        for _ in 0..<10 {
             press(.down)
-            if focused.frame.minY > 400 { break }
+            if onAnAlbum() { break }
         }
-        // Never Select while still on the buttons: that would press Play.
-        XCTAssertGreaterThan(focused.frame.minY, 400, "Down didn't reach the albums; focused: \(focused.debugDescription)")
+        // Never Select on the buttons or a song: that would play.
+        XCTAssertTrue(onAnAlbum(), "Down didn't reach the albums; focused: \(focused.debugDescription)")
         press(.select)
         waitFor(app.buttons["Play next"], "album page didn't open from the artist page")
     }

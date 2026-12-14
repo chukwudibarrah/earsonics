@@ -78,6 +78,7 @@ struct SongMenu: View {
     var body: some View {
         Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { player.addToQueueNext(song) }
         Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") { player.addToQueue(song) }
+        Button("Start Radio", systemImage: "dot.radiowaves.left.and.right") { Task { await player.startRadio(from: song) } }
         Button(isStarred ? "Remove from Favourites" : "Add to Favourites", systemImage: isStarred ? "heart.slash" : "heart") {
             Task { await LibraryStore.shared.toggleStar(.song, id: song.id, isStarred: isStarred) }
         }

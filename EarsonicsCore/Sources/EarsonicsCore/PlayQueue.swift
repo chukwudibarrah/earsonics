@@ -27,6 +27,10 @@ public nonisolated enum PlayContext: Codable, Hashable, Sendable {
     /// Home shelves, Favourites, Tracks, Search results, and queues restored
     /// from another app (whose origin is unknown).
     case mix
+    /// A song's radio: the song, then songs like it. Always carries on with
+    /// more like them, whatever "When a playlist or mix ends" says (see
+    /// `PlaybackPreferences.continuation(for:)`).
+    case radio(songID: String)
 
     public nonisolated enum Group: String, Sendable {
         case albums
@@ -42,7 +46,7 @@ public nonisolated enum PlayContext: Codable, Hashable, Sendable {
     public var group: Group {
         switch self {
         case .album, .artist: return .albums
-        case .playlist, .genre, .mix: return .playlistsAndMixes
+        case .playlist, .genre, .mix, .radio: return .playlistsAndMixes
         }
     }
 }

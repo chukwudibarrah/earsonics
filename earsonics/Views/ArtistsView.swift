@@ -105,6 +105,21 @@ struct ArtistsView: View {
             }
         }
         .task { if vm.artists.isEmpty { await vm.loadArtists() } }
+        // "Go to artist" / "Go to album" from Now Playing or a song's menu.
+        .onChange(of: TVNavigator.shared.request?.id, initial: true) {
+            let navigator = TVNavigator.shared
+            guard let request = navigator.request, request.id != navigator.handledID else { return }
+            navigator.handledID = request.id
+            var path = NavigationPath()
+            switch request.destination {
+            case .artist(let artist):
+                path.append(artist)
+            case .album(let album, let artist):
+                if let artist { path.append(artist) }   // so Back leads to the artist
+                path.append(album)
+            }
+            navPath = path
+        }
     }
 }
 
@@ -145,6 +160,9 @@ struct ArtistDetailView: View {
     @State private var loadFailed = false
     @State private var isFetchingTracks = false
     @State private var fetchErrorOccurred = false
+    /// The artist's most popular songs, from the server (Last.fm data; not
+    /// every server has it).
+    @State private var topSongs: [Song] = []
     
     init(artist: Artist) {
         self.artist = artist
@@ -174,6 +192,7 @@ struct ArtistDetailView: View {
                         
                         VStack(alignment: .leading, spacing: 12) {
                             Text(artist.name).font(.largeTitle).bold()
+                                .accessibilityIdentifier("artist.name")
                             if let count = artist.albumCount {
                                 Text("\(count) albums").foregroundColor(.secondary)
                             }
@@ -212,6 +231,23 @@ struct ArtistDetailView: View {
                         Spacer()
                     }
                     
+                    if !topSongs.isEmpty {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Top songs").font(.title2).fontWeight(.medium)
+                                .foregroundColor(.primary.opacity(0.28))
+                                .accessibilityIdentifier("artist.topSongsHeading")
+                            LazyVStack(spacing: 2) {
+                                ForEach(Array(topSongs.enumerated()), id: \.element.id) { index, song in
+                                    SongRow(song: song, index: index, contextSongs: topSongs,
+                                            playlists: LibraryStore.shared.playlists, showTrackNumber: false)
+                                }
+                            }
+                        }
+                        Text("Albums").font(.title2).fontWeight(.medium)
+                            .foregroundColor(.primary.opacity(0.28))
+                            .accessibilityIdentifier("artist.albumsHeading")
+                    }
+
                     // Albums grid
                     if isLoading {
                         ProgressView().frame(maxWidth: .infinity)
@@ -247,6 +283,8 @@ struct ArtistDetailView: View {
                     Messages.shared.showFailure("load \(artist.name)’s albums", error)
                 }
                 isLoading = false
+                // Optional: shown if the server has them.
+                topSongs = Array(((try? await SubsonicClient.shared.getTopSongs(artist: artist.name, count: 5)) ?? []).prefix(5))
             }
         }
         .alert("Connection issue", isPresented: $fetchErrorOccurred) {
