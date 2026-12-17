@@ -58,6 +58,11 @@ final class TVNavigator {
             Messages.shared.show("“\(song.title)” isn’t on an album on your server.")
             return false
         }
+        return await goToAlbum(id: id, name: song.album)
+    }
+
+    @discardableResult
+    private func goToAlbum(id: String, name: String?) async -> Bool {
         do {
             let album = try await SubsonicClient.shared.getAlbum(id: id)
             // Without its artist, the album still opens (Back then leads to Artists).
@@ -66,8 +71,52 @@ final class TVNavigator {
             open(.album(album, artist: artist))
             return true
         } catch {
-            Messages.shared.showFailure("open \(song.album ?? "the album")", error)
+            Messages.shared.showFailure("open \(name ?? "the album")", error)
             return false
+        }
+    }
+
+    // MARK: - Top Shelf
+
+    /// Set when a Top Shelf item's Play starts an album, so `ContentView`
+    /// shows Now Playing.
+    private(set) var nowPlayingRequest: UUID?
+
+    /// Opens or plays an album from the Top Shelf (see `ShelfLink`). False
+    /// if the URL isn't one of those.
+    @discardableResult
+    func open(_ url: URL) -> Bool {
+        guard let link = ShelfLink(url: url) else { return false }
+        Task { await open(link) }
+        return true
+    }
+
+    private func open(_ link: ShelfLink) async {
+        let (id, serverID, plays): (String, UUID, Bool) = switch link {
+        case let .showAlbum(id, serverID): (id, serverID, false)
+        case let .playAlbum(id, serverID): (id, serverID, true)
+        }
+        // The Top Shelf showed another server's albums (saved before a switch).
+        guard AppState.shared.serverStore.activeServer?.id == serverID else {
+            Messages.shared.show("That album is on another server.")
+            ShelfPublisher.shared.refresh()
+            return
+        }
+        guard plays else {
+            await goToAlbum(id: id, name: nil)
+            return
+        }
+        do {
+            let songs = try await SubsonicClient.shared.getAlbum(id: id).songs ?? []
+            guard !songs.isEmpty else {
+                Messages.shared.show("There’s nothing to play on that album.")
+                return
+            }
+            AudioPlayerService.shared.load(songs: songs, startIndex: 0, shuffle: false, context: .album(id: id))
+            PlaySource.shared.record(nil)
+            nowPlayingRequest = UUID()
+        } catch {
+            Messages.shared.showFailure("play the album", error)
         }
     }
 }

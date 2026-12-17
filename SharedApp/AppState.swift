@@ -96,6 +96,8 @@ final class AppState {
                 // The app may not come back (the system can end it while
                 // it's in the background), so save the queue and position now.
                 self?.player.saveQueueNow()
+                // What was just played is now "recently played" on the Home Screen.
+                ShelfPublisher.shared.refresh()
             }
         })
         notificationTokens.append(center.addObserver(
@@ -120,6 +122,7 @@ final class AppState {
                 LibraryStore.shared.reset()
             }
             isConnected = false
+            ShelfPublisher.shared.clear()
             return
         }
         api.server = server
@@ -133,6 +136,8 @@ final class AppState {
         // At launch, and when switching to another server: bring back its
         // saved queue (as the user's "On launch" setting says).
         Task { await player.restoreSavedQueue() }
+        // The Top Shelf and widgets show this server's albums.
+        ShelfPublisher.shared.refresh()
     }
 
     func testConnection(server: Server) async {

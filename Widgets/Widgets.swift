@@ -4,7 +4,7 @@ import SwiftUI
 import AppIntents
 
 // Home Screen widgets: recently played albums, and favourites. They show the
-// snapshot the app saves (see `Shelf` and the app's `ShelfPublisher`); each
+// snapshot the app saves (see `ShelfStorage` and the app's `ShelfPublisher`); each
 // cover is a button that plays its album, through the app.
 
 /// Which of the snapshot's lists a widget shows.
@@ -53,7 +53,7 @@ struct ShelfProvider: TimelineProvider {
     }
 
     private func entry() -> ShelfEntry {
-        guard let snapshot = Shelf.load() else { return ShelfEntry(date: .now, serverID: nil, albums: []) }
+        guard let snapshot = ShelfStorage.load() else { return ShelfEntry(date: .now, serverID: nil, albums: []) }
         let albums = switch list {
         case .recent: snapshot.recent
         case .favourites: snapshot.favourites
@@ -156,7 +156,7 @@ struct ShelfWidgetView: View {
                 }
             }
         }
-        .frame(maxHeight: .infinity, alignment: .top)
+        .frame(maxHeight: .infinity)
     }
 }
 
@@ -184,7 +184,7 @@ private struct AlbumButton: View {
     }
 
     @ViewBuilder private var cover: some View {
-        if let url = Shelf.coverURL(for: album), let image = UIImage(contentsOfFile: url.path) {
+        if let url = ShelfStorage.coverURL(for: album), let image = UIImage(contentsOfFile: url.path) {
             Image(uiImage: image)
                 .resizable()
                 .scaledToFill()
@@ -197,4 +197,23 @@ private struct AlbumButton: View {
             }
         }
     }
+}
+
+// MARK: - Previews
+
+private let previewAlbums = ["Fairytale", "8-bit lagerfeuer", "Infinity", "Between two worlds", "Ghosts I", "The Slip"]
+    .enumerated().map { ShelfAlbum(id: "\($0.offset)", name: $0.element, artist: "Artist", coverFile: nil) }
+
+#Preview("Recently Played", as: .systemMedium) {
+    RecentlyPlayedWidget()
+} timeline: {
+    ShelfEntry(date: .now, serverID: UUID(), albums: previewAlbums)
+}
+
+#Preview("Favourites", as: .systemLarge) {
+    FavouritesWidget()
+} timeline: {
+    ShelfEntry(date: .now, serverID: UUID(), albums: previewAlbums)
+    ShelfEntry(date: .now, serverID: UUID(), albums: [])
+    ShelfEntry(date: .now, serverID: nil, albums: [])
 }

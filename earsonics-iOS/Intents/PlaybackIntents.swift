@@ -16,12 +16,14 @@ enum PlaybackIntentError: Error, CustomLocalizedStringResourceConvertible {
     case noServer
     case nothingToPlay
     case unreachable
+    case otherServer
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
         case .noServer:      "Add your music server in earsonics first."
         case .nothingToPlay: "There’s nothing to play."
         case .unreachable:   "earsonics can’t reach your music server."
+        case .otherServer:   "That album is on another server. Open earsonics to update the widget."
         }
     }
 }
@@ -43,10 +45,9 @@ private enum IntentPlayback {
     }
 }
 
-struct PlayFavouritesIntent: AudioPlaybackIntent {
-    static let title: LocalizedStringResource = "Play Favourites"
-    static let description = IntentDescription("Shuffles the songs you’ve starred.")
-
+// Declared with the widgets' intents (SharedShelf/ShelfIntents), which the
+// Favourites widget uses too.
+extension PlayFavouritesIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         try IntentPlayback.prepare()
@@ -54,6 +55,23 @@ struct PlayFavouritesIntent: AudioPlaybackIntent {
             throw PlaybackIntentError.unreachable
         }
         try IntentPlayback.play(songs, shuffle: true)
+        return .result()
+    }
+}
+
+// Declared with the widgets' intents (SharedShelf/ShelfIntents).
+extension PlayAlbumIntent {
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        try IntentPlayback.prepare()
+        // A widget from before a server switch: its albums are on another server.
+        guard AppState.shared.serverStore.activeServer?.id.uuidString == serverID else {
+            throw PlaybackIntentError.otherServer
+        }
+        guard let songs = try? await SubsonicClient.shared.getAlbum(id: albumID).songs else {
+            throw PlaybackIntentError.unreachable
+        }
+        try IntentPlayback.play(songs, shuffle: false, context: .album(id: albumID))
         return .result()
     }
 }

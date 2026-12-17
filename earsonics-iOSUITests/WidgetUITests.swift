@@ -5,7 +5,7 @@ import XCTest
 /// Adds the widget to the simulator's Home Screen (and leaves it there, so a
 /// second run finds it).
 final class WidgetUITests: XCTestCase {
-    private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    @MainActor private var springboard: XCUIApplication { XCUIApplication(bundleIdentifier: "com.apple.springboard") }
 
     @MainActor
     func testTappingAnAlbumPlaysIt() throws {
@@ -41,15 +41,17 @@ final class WidgetUITests: XCTestCase {
         attachScreenshot("after tap")
     }
 
-    /// What's playing, from the app's mini player (the app is opened to read it).
-    private func nowPlayingTitle(in app: XCUIApplication) -> String? {
+    /// What's playing, from the app's mini player (the app is opened to
+    /// read it); nil unless it's playing.
+    @MainActor private func nowPlayingTitle(in app: XCUIApplication) -> String? {
         app.activate()
         let miniPlayer = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH 'Now playing:'")).firstMatch
-        return miniPlayer.waitForExistence(timeout: 2) ? miniPlayer.label : nil
+        guard miniPlayer.waitForExistence(timeout: 2), miniPlayer.buttons["Pause"].exists else { return nil }
+        return miniPlayer.label
     }
 
-    private func addRecentlyPlayedWidget() throws {
+    @MainActor private func addRecentlyPlayedWidget() throws {
         // Edit the Home Screen: long-press an empty spot.
         springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).press(forDuration: 2)
         let edit = springboard.buttons["Edit"]
@@ -69,7 +71,7 @@ final class WidgetUITests: XCTestCase {
         result.tap()
         Thread.sleep(forTimeInterval: 2)
         attachScreenshot("gallery")
-        let add = springboard.buttons["Add Widget"]
+        let add = springboard.buttons.matching(NSPredicate(format: "label ENDSWITH 'Add Widget'")).firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: 5), "no Add Widget in the gallery; \(dump("gallery"))")
         add.tap()
         Thread.sleep(forTimeInterval: 2)
@@ -79,14 +81,14 @@ final class WidgetUITests: XCTestCase {
     }
 
     /// Writes the Home Screen's elements to a file, and returns its path for a message.
-    private func dump(_ name: String) -> String {
+    @MainActor private func dump(_ name: String) -> String {
         let path = "/tmp/widget-\(name).txt"
         try? springboard.debugDescription.write(toFile: path, atomically: true, encoding: .utf8)
         attachScreenshot(name)
         return "elements in \(path)"
     }
 
-    private func attachScreenshot(_ name: String) {
+    @MainActor private func attachScreenshot(_ name: String) {
         let screenshot = XCUIScreen.main.screenshot()
         let shot = XCTAttachment(screenshot: screenshot)
         shot.name = name

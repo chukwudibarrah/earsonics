@@ -9,9 +9,7 @@ Planned for upcoming versions. Order and contents may change; suggestions are we
 
 ### Features for every platform, as they're ready
 
-- A Top Shelf extension on Apple TV showing recently played and newly added music.
 - Siri on Apple TV: the same requests as on iPhone and iPad.
-- Home Screen widgets: recently played and favourites, with play buttons.
 - Handoff: pick up the song from a nearby device without opening the app first.
 
 ### Known issues

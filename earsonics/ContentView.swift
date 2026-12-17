@@ -174,6 +174,12 @@ struct ContentView: View {
             withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { showNowPlaying = false }
             selectedTab = .artists
         }
+        // The Top Shelf: an album's page, or Play (see `TVNavigator.open(_:)`).
+        .onOpenURL { TVNavigator.shared.open($0) }
+        .onChange(of: TVNavigator.shared.nowPlayingRequest) { _, id in
+            guard id != nil else { return }
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { showNowPlaying = true }
+        }
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: showNowPlaying)
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: player.currentSong != nil)
         .animation(.easeInOut(duration: 0.25), value: messages.banner)

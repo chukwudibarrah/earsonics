@@ -11,7 +11,7 @@ import WidgetKit
 /// Keeps the Top Shelf (Apple TV) and the Home Screen widgets (iPhone, iPad)
 /// up to date: saves the active server's recently played, newly added and
 /// favourite albums, with their covers, where those extensions read them
-/// (see `Shelf`), then tells the system to show the new ones.
+/// (see `ShelfStorage`), then tells the system to show the new ones.
 ///
 /// Updated when a server becomes active and when the app goes to the
 /// background: that's when the Home Screen is about to show, and what the
@@ -41,7 +41,7 @@ final class ShelfPublisher {
     func clear() {
         task?.cancel()
         task = nil
-        Shelf.clear()
+        ShelfStorage.clear()
         notifySystem()
     }
 
@@ -52,14 +52,14 @@ final class ShelfPublisher {
         defer { if background != .invalid { UIApplication.shared.endBackgroundTask(background) } }
 
         let client = SubsonicClient.shared
-        let count = Shelf.albumsPerList
+        let count = ShelfStorage.albumsPerList
         async let recent = client.getAlbumList(type: "recent", size: count, server: server)
         async let newest = client.getAlbumList(type: "newest", size: count, server: server)
         async let starred = client.getStarred(server: server)
         // A list that fails keeps what was saved for it before, if that was
         // this server's; so does the whole snapshot if all three fail
         // (offline: what was there stays).
-        let previous = Shelf.load().flatMap { $0.serverID == server.id ? $0 : nil }
+        let previous = ShelfStorage.load().flatMap { $0.serverID == server.id ? $0 : nil }
         let recentAlbums = try? await recent
         let newestAlbums = try? await newest
         let starredAlbums = (try? await starred)?.albums
@@ -79,7 +79,7 @@ final class ShelfPublisher {
             return // Nothing new to show.
         }
         do {
-            try Shelf.save(snapshot)
+            try ShelfStorage.save(snapshot)
         } catch {
             return
         }
@@ -112,7 +112,7 @@ final class ShelfPublisher {
     /// Saves a cover into the shared container (from the app's own cache
     /// when it's there), returning its file name.
     private func saveCover(_ coverArt: String, server: Server) async -> String? {
-        guard let directory = Shelf.coversDirectory else { return nil }
+        guard let directory = ShelfStorage.coversDirectory else { return nil }
         let name = Self.fileName(server: server.id, coverArt: coverArt, pixels: Self.coverPixels)
         let url = directory.appendingPathComponent(name)
         // Already saved: a cover doesn't change under the same id.
@@ -137,7 +137,7 @@ final class ShelfPublisher {
     }
 
     private func removeUnusedCovers(keeping used: Set<String>) {
-        guard let directory = Shelf.coversDirectory,
+        guard let directory = ShelfStorage.coversDirectory,
               let files = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else { return }
         for file in files where !used.contains(file) {
             try? FileManager.default.removeItem(at: directory.appendingPathComponent(file))

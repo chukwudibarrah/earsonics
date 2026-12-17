@@ -1,4 +1,4 @@
-// SharedShelf/Shelf.swift
+// SharedShelf/ShelfStorage.swift
 import Foundation
 
 // What the apps show outside themselves: the Top Shelf on Apple TV, and the
@@ -12,7 +12,7 @@ nonisolated struct ShelfAlbum: Codable, Hashable, Identifiable, Sendable {
     let id: String
     let name: String
     let artist: String?
-    /// The cover's file name in `Shelf.coversDirectory`, if it was saved.
+    /// The cover's file name in `ShelfStorage.coversDirectory`, if it was saved.
     let coverFile: String?
 }
 
@@ -26,7 +26,7 @@ nonisolated struct ShelfSnapshot: Codable, Equatable, Sendable {
     let favourites: [ShelfAlbum]
 }
 
-nonisolated enum Shelf {
+nonisolated enum ShelfStorage {
     static let appGroup = "group.com.wonderworks.earsonics"
 
     /// Albums kept per list: the most a large widget or a Top Shelf row shows.
@@ -78,10 +78,12 @@ nonisolated enum Shelf {
 
 // MARK: - Links into the app
 
-/// The URLs the Top Shelf opens the app with: `earsonics://album/<id>` shows
-/// the album, `earsonics://play/album/<id>` plays it. Both carry the server,
-/// so a link made for another server (the snapshot is older than a server
-/// switch) isn't taken as an album here.
+/// The URLs the Top Shelf opens the app with:
+/// `earsonics://album?id=<id>&server=<uuid>` shows the album, and
+/// `earsonics://play?album=<id>&server=<uuid>` plays it. The id goes in the
+/// query (a server's ids are its own strings, slashes and all), and the
+/// server is named so a link for another server (the snapshot was saved
+/// before a server switch) isn't taken as an album here.
 nonisolated enum ShelfLink: Equatable, Sendable {
     case showAlbum(id: String, serverID: UUID)
     case playAlbum(id: String, serverID: UUID)
@@ -94,28 +96,32 @@ nonisolated enum ShelfLink: Equatable, Sendable {
         switch self {
         case let .showAlbum(id, server):
             components.host = "album"
-            components.path = "/" + id
-            components.queryItems = [URLQueryItem(name: "server", value: server.uuidString)]
+            components.queryItems = [URLQueryItem(name: "id", value: id),
+                                     URLQueryItem(name: "server", value: server.uuidString)]
         case let .playAlbum(id, server):
             components.host = "play"
-            components.path = "/album/" + id
-            components.queryItems = [URLQueryItem(name: "server", value: server.uuidString)]
+            components.queryItems = [URLQueryItem(name: "album", value: id),
+                                     URLQueryItem(name: "server", value: server.uuidString)]
         }
-        // An id is the server's own string; percent-encode anything a path can't hold.
-        return components.url ?? URL(string: "\(Self.scheme)://")!
+        // Always succeeds: a scheme, a host and query items.
+        return components.url!
     }
 
     init?(url: URL) {
         guard url.scheme == Self.scheme,
-              let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              let serverValue = components.queryItems?.first(where: { $0.name == "server" })?.value,
-              let server = UUID(uuidString: serverValue) else { return nil }
-        let parts = components.path.split(separator: "/", omittingEmptySubsequences: true).map(String.init)
-        switch (components.host, parts.count) {
-        case ("album", 1):
-            self = .showAlbum(id: parts[0], serverID: server)
-        case ("play", 2) where parts[0] == "album":
-            self = .playAlbum(id: parts[1], serverID: server)
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        let items = components.queryItems ?? []
+        func value(_ name: String) -> String? {
+            items.first { $0.name == name }?.value.flatMap { $0.isEmpty ? nil : $0 }
+        }
+        guard let serverValue = value("server"), let server = UUID(uuidString: serverValue) else { return nil }
+        switch components.host {
+        case "album":
+            guard let id = value("id") else { return nil }
+            self = .showAlbum(id: id, serverID: server)
+        case "play":
+            guard let id = value("album") else { return nil }
+            self = .playAlbum(id: id, serverID: server)
         default:
             return nil
         }

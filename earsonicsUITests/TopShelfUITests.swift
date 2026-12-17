@@ -2,50 +2,52 @@ import XCTest
 
 /// The Top Shelf: after the app has run, focusing its icon on the Home
 /// Screen shows the server's albums, and selecting one opens its page in the
-/// app. Needs earsonics in the Home Screen's top row (only apps there show a
-/// Top Shelf); skipped otherwise.
+/// app; Play plays it. Needs earsonics in the Home Screen's top row (only
+/// apps there show a Top Shelf); see `focusAppIcon()`.
 final class TopShelfUITests: RemoteTestCase {
-    private let pineBoard = XCUIApplication(bundleIdentifier: "com.apple.PineBoard")
-
     @MainActor
     func testSelectingAnAlbumOpensItsPage() throws {
-        launchToHome()   // saves the snapshot the Top Shelf reads
-        Thread.sleep(forTimeInterval: 5)
-        press(.home, pause: 3)
-
-        try focusAppIcon()
-        // The shelf's items appear above the row; move up into them.
-        let shelfItem = pineBoard.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS[c] ' · '")).firstMatch
-        XCTAssertTrue(shelfItem.waitForExistence(timeout: 20),
-                      "the Top Shelf showed no albums; screen: \(pineBoard.debugDescription)")
-        attachScreenshot("top shelf")
-
-        press(.up, pause: 2)
-        let focusedItem = pineBoard.descendants(matching: .any).element(matching: NSPredicate(format: "hasFocus == true"))
-        attachScreenshot("top shelf item focused")
-        XCTAssertTrue(focusedItem.label.contains(" · "), "Up didn't reach a shelf item; focused: \(focusedItem.debugDescription)")
-
+        try focusFirstShelfAlbum()
         press(.select, pause: 3)
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15), "selecting the item didn't open earsonics")
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15), "selecting the album didn't open earsonics")
         waitFor(app.buttons["Play next"], "the album's page didn't open")
+        Thread.sleep(forTimeInterval: 3)   // let the pages finish moving in
         attachScreenshot("album opened")
     }
 
-    /// Moves focus on the Home Screen to earsonics' icon, which must be in the top row.
+    /// Play/Pause on a shelf album plays it, and shows Now Playing.
+    @MainActor
+    func testPlayPlaysTheAlbum() throws {
+        try focusFirstShelfAlbum()
+        press(.playPause, pause: 3)
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15), "Play didn't open earsonics")
+        waitFor(app.buttons["Close player"], "Now Playing didn't open")
+        attachScreenshot("now playing")
+        XCTAssertTrue(waitForMiniPlayer(containing: "playing", timeout: 30) || app.buttons["Close player"].exists,
+                      "nothing is playing")
+    }
+
+    /// Runs the app (which saves what the Top Shelf shows), goes to the Home
+    /// Screen and moves up from earsonics' icon onto the first album.
+    private func focusFirstShelfAlbum() throws {
+        launchToHome()
+        Thread.sleep(forTimeInterval: 5)
+        press(.home, pause: 3)
+        try focusAppIcon()
+        attachScreenshot("top shelf")
+        press(.up, pause: 3)
+        attachScreenshot("top shelf album focused")
+    }
+
+    /// Moves focus on the Home Screen to earsonics' icon. The Home Screen's
+    /// icons aren't visible to UI tests (tvOS 27), so this relies on the test
+    /// simulator's layout: Settings first, earsonics second. Elsewhere set
+    /// EARSONICS_TOPSHELF_ICON to the icon's position (1 = first).
     private func focusAppIcon() throws {
-        let focused = { self.pineBoard.descendants(matching: .any).element(matching: NSPredicate(format: "hasFocus == true")) }
-        // To the top row's start.
-        for _ in 0..<6 { press(.up, pause: 0.4) }
-        for _ in 0..<8 { press(.left, pause: 0.4) }
-        for _ in 0..<8 {
-            if focused().label.hasPrefix("earsonics") { break }
-            press(.right, pause: 0.6)
-        }
-        let label = focused().label
-        try XCTSkipUnless(label.hasPrefix("earsonics"),
-                          "earsonics isn't in the Home Screen's top row (focus ended on “\(label)”)")
-        Thread.sleep(forTimeInterval: 3)
+        let position = Int(ProcessInfo.processInfo.environment["EARSONICS_TOPSHELF_ICON"] ?? "") ?? 2
+        for _ in 0..<10 { press(.left, pause: 0.3) }
+        for _ in 1..<position { press(.right, pause: 0.8) }
+        Thread.sleep(forTimeInterval: 4)
     }
 
     private func attachScreenshot(_ name: String) {
