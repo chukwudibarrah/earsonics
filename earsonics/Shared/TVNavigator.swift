@@ -92,9 +92,11 @@ final class TVNavigator {
     }
 
     private func open(_ link: ShelfLink) async {
-        let (id, serverID, plays): (String, UUID, Bool) = switch link {
-        case let .showAlbum(id, serverID): (id, serverID, false)
-        case let .playAlbum(id, serverID): (id, serverID, true)
+        let id: String, serverID: UUID, plays: Bool
+        switch link {
+        case let .showAlbum(album, server): (id, serverID, plays) = (album, server, false)
+        case let .playAlbum(album, server): (id, serverID, plays) = (album, server, true)
+        case .nowPlaying, .addToPlaylist: return   // the iPhone widgets' links
         }
         // The Top Shelf showed another server's albums (saved before a switch).
         guard AppState.shared.serverStore.activeServer?.id == serverID else {

@@ -78,15 +78,19 @@ nonisolated enum ShelfStorage {
 
 // MARK: - Links into the app
 
-/// The URLs the Top Shelf opens the app with:
-/// `earsonics://album?id=<id>&server=<uuid>` shows the album, and
-/// `earsonics://play?album=<id>&server=<uuid>` plays it. The id goes in the
-/// query (a server's ids are its own strings, slashes and all), and the
-/// server is named so a link for another server (the snapshot was saved
-/// before a server switch) isn't taken as an album here.
+/// The URLs the Top Shelf and the widgets open the app with:
+/// `earsonics://album?id=<id>&server=<uuid>` shows the album,
+/// `earsonics://play?album=<id>&server=<uuid>` plays it,
+/// `earsonics://nowplaying` opens Now Playing, and
+/// `earsonics://addtoplaylist?song=<id>&server=<uuid>` opens Now Playing to
+/// add that song to a playlist. Ids go in the query (a server's ids are its
+/// own strings, slashes and all), and the server is named so a link for
+/// another server (saved before a server switch) isn't taken as one here.
 nonisolated enum ShelfLink: Equatable, Sendable {
     case showAlbum(id: String, serverID: UUID)
     case playAlbum(id: String, serverID: UUID)
+    case nowPlaying
+    case addToPlaylist(songID: String, serverID: UUID)
 
     static let scheme = "earsonics"
 
@@ -102,6 +106,12 @@ nonisolated enum ShelfLink: Equatable, Sendable {
             components.host = "play"
             components.queryItems = [URLQueryItem(name: "album", value: id),
                                      URLQueryItem(name: "server", value: server.uuidString)]
+        case .nowPlaying:
+            components.host = "nowplaying"
+        case let .addToPlaylist(id, server):
+            components.host = "addtoplaylist"
+            components.queryItems = [URLQueryItem(name: "song", value: id),
+                                     URLQueryItem(name: "server", value: server.uuidString)]
         }
         // Always succeeds: a scheme, a host and query items.
         return components.url!
@@ -114,6 +124,10 @@ nonisolated enum ShelfLink: Equatable, Sendable {
         func value(_ name: String) -> String? {
             items.first { $0.name == name }?.value.flatMap { $0.isEmpty ? nil : $0 }
         }
+        if components.host == "nowplaying" {
+            self = .nowPlaying
+            return
+        }
         guard let serverValue = value("server"), let server = UUID(uuidString: serverValue) else { return nil }
         switch components.host {
         case "album":
@@ -122,6 +136,9 @@ nonisolated enum ShelfLink: Equatable, Sendable {
         case "play":
             guard let id = value("album") else { return nil }
             self = .playAlbum(id: id, serverID: server)
+        case "addtoplaylist":
+            guard let id = value("song") else { return nil }
+            self = .addToPlaylist(songID: id, serverID: server)
         default:
             return nil
         }

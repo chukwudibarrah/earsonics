@@ -64,7 +64,7 @@ struct ShelfProvider: TimelineProvider {
 
 struct RecentlyPlayedWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "RecentlyPlayed", provider: ShelfProvider(list: .recent)) { entry in
+        StaticConfiguration(kind: WidgetKinds.recentlyPlayed, provider: ShelfProvider(list: .recent)) { entry in
             ShelfWidgetView(list: .recent, entry: entry)
         }
         .configurationDisplayName("Recently Played")
@@ -75,7 +75,7 @@ struct RecentlyPlayedWidget: Widget {
 
 struct FavouritesWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "Favourites", provider: ShelfProvider(list: .favourites)) { entry in
+        StaticConfiguration(kind: WidgetKinds.favourites, provider: ShelfProvider(list: .favourites)) { entry in
             ShelfWidgetView(list: .favourites, entry: entry)
         }
         .configurationDisplayName("Favourites")

@@ -83,8 +83,10 @@ final class ShelfPublisher {
         } catch {
             return
         }
+        // Keeping the Now Playing widget's too.
         removeUnusedCovers(keeping: Set(covers.values)
-            .union([snapshot.recent, snapshot.newest, snapshot.favourites].joined().compactMap(\.coverFile)))
+            .union([snapshot.recent, snapshot.newest, snapshot.favourites].joined().compactMap(\.coverFile))
+            .union([ShelfStorage.loadNowPlaying()?.coverFile].compactMap(\.self)))
         notifySystem()
     }
 
@@ -110,8 +112,9 @@ final class ShelfPublisher {
     }
 
     /// Saves a cover into the shared container (from the app's own cache
-    /// when it's there), returning its file name.
-    private func saveCover(_ coverArt: String, server: Server) async -> String? {
+    /// when it's there), returning its file name. Also used for the Now
+    /// Playing widget's cover.
+    func saveCover(_ coverArt: String, server: Server) async -> String? {
         guard let directory = ShelfStorage.coversDirectory else { return nil }
         let name = Self.fileName(server: server.id, coverArt: coverArt, pixels: Self.coverPixels)
         let url = directory.appendingPathComponent(name)
@@ -140,7 +143,12 @@ final class ShelfPublisher {
         guard let directory = ShelfStorage.coversDirectory,
               let files = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else { return }
         for file in files where !used.contains(file) {
-            try? FileManager.default.removeItem(at: directory.appendingPathComponent(file))
+            let url = directory.appendingPathComponent(file)
+            // Just written: the Now Playing widget's cover may not be in its
+            // snapshot yet.
+            if let modified = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
+               Date.now.timeIntervalSince(modified) < 120 { continue }
+            try? FileManager.default.removeItem(at: url)
         }
     }
 

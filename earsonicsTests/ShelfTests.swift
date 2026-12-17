@@ -9,7 +9,8 @@ struct ShelfTests {
 
     @Test(arguments: ["al-123", "a/b c?d&e=f#g", "ünïcødé"])
     func linksSurviveTheTrip(_ id: String) throws {
-        for link in [ShelfLink.showAlbum(id: id, serverID: server), .playAlbum(id: id, serverID: server)] {
+        for link in [ShelfLink.showAlbum(id: id, serverID: server), .playAlbum(id: id, serverID: server),
+                     .addToPlaylist(songID: id, serverID: server), .nowPlaying] {
             #expect(link.url.scheme == "earsonics")
             #expect(ShelfLink(url: link.url) == link)
         }

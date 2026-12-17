@@ -2,7 +2,7 @@
 #if os(iOS)
 import AppIntents
 
-// The widgets' play buttons. Declared here, in both the iPhone app and the
+// The widgets' and the control's buttons. Declared here, in both the iPhone app and the
 // widget extension: a widget's button names its intent by type, and because
 // these are audio playback intents the system performs them in the app,
 // where the player is, starting it in the background if needed. Each target
@@ -39,5 +39,59 @@ struct PlayAlbumIntent: AudioPlaybackIntent {
 struct PlayFavouritesIntent: AudioPlaybackIntent {
     static let title: LocalizedStringResource = "Play Favourites"
     static let description = IntentDescription("Shuffles the songs you’ve starred.")
+}
+
+// MARK: - Now Playing widget and Play/Pause control
+
+/// Plays or pauses (the Now Playing widget's button).
+struct TogglePlaybackIntent: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "Play or Pause"
+    static let isDiscoverable = false
+}
+
+/// Plays or pauses, saying which (the Control Center control: a toggle
+/// sets a value).
+struct SetPlayingIntent: SetValueIntent, AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "Play or Pause earsonics"
+    static let isDiscoverable = false
+
+    @Parameter(title: "Playing")
+    var value: Bool
+}
+
+struct NextSongIntent: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "Next Song"
+    static let isDiscoverable = false
+}
+
+struct PreviousSongIntent: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "Previous Song"
+    static let isDiscoverable = false
+}
+
+/// Stars or unstars a song (the Now Playing widget's heart). Says which,
+/// from what the widget showed: the app may not know the song's state if
+/// it has moved on to another.
+struct SetFavouriteSongIntent: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "Favourite Song"
+    static let isDiscoverable = false
+
+    @Parameter(title: "Song ID")
+    var songID: String
+
+    /// The server the song is on (see `PlayAlbumIntent.serverID`).
+    @Parameter(title: "Server ID")
+    var serverID: String
+
+    @Parameter(title: "Favourite")
+    var favourite: Bool
+
+    init() {}
+
+    init(songID: String, serverID: UUID, favourite: Bool) {
+        self.songID = songID
+        self.serverID = serverID.uuidString
+        self.favourite = favourite
+    }
 }
 #endif

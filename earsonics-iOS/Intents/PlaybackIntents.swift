@@ -23,7 +23,7 @@ enum PlaybackIntentError: Error, CustomLocalizedStringResourceConvertible {
         case .noServer:      "Add your music server in earsonics first."
         case .nothingToPlay: "There’s nothing to play."
         case .unreachable:   "earsonics can’t reach your music server."
-        case .otherServer:   "That album is on another server. Open earsonics to update the widget."
+        case .otherServer:   "That’s on another server. Open earsonics to update the widget."
         }
     }
 }
@@ -35,6 +35,25 @@ private enum IntentPlayback {
     static func prepare() throws {
         let appState = AppState.shared
         guard appState.serverStore.activeServer != nil else { throw PlaybackIntentError.noServer }
+    }
+
+    /// Makes sure there's a queue: if the app was only just started for
+    /// this, the saved one is brought back (as the "On launch" setting
+    /// says), or else the song the Now Playing widget showed is loaded.
+    /// True if the queue had to be loaded.
+    @discardableResult
+    static func loadQueueIfNeeded() async throws -> Bool {
+        try prepare()
+        let player = AudioPlayerService.shared
+        guard player.currentSong == nil else { return false }
+        await player.restoreSavedQueue()
+        if player.currentSong == nil, let shown = ShelfStorage.loadNowPlaying(),
+           shown.serverID == AppState.shared.serverStore.activeServer?.id,
+           let song = try? await SubsonicClient.shared.getSong(id: shown.songID), player.currentSong == nil {
+            player.load(songs: [song], startIndex: 0, context: .mix)
+        }
+        guard player.currentSong != nil else { throw PlaybackIntentError.nothingToPlay }
+        return true
     }
 
     static func play(_ songs: [Song], shuffle: Bool, context: PlayContext = .mix) throws {
@@ -72,6 +91,67 @@ extension PlayAlbumIntent {
             throw PlaybackIntentError.unreachable
         }
         try IntentPlayback.play(songs, shuffle: false, context: .album(id: albumID))
+        return .result()
+    }
+}
+
+// The Now Playing widget's buttons and the Play/Pause control, declared
+// with the other widget intents (SharedShelf/ShelfIntents).
+extension TogglePlaybackIntent {
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        let player = AudioPlayerService.shared
+        // Just loaded: play it (a restored queue may already be playing).
+        if try await IntentPlayback.loadQueueIfNeeded() {
+            player.play()
+        } else {
+            player.togglePlayPause()
+        }
+        return .result()
+    }
+}
+
+extension SetPlayingIntent {
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        let player = AudioPlayerService.shared
+        if value {
+            try await IntentPlayback.loadQueueIfNeeded()
+            player.play()
+        } else {
+            player.pause()
+        }
+        return .result()
+    }
+}
+
+extension NextSongIntent {
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        try await IntentPlayback.loadQueueIfNeeded()
+        AudioPlayerService.shared.skipNext()
+        return .result()
+    }
+}
+
+extension PreviousSongIntent {
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        try await IntentPlayback.loadQueueIfNeeded()
+        AudioPlayerService.shared.skipPrevious()
+        return .result()
+    }
+}
+
+extension SetFavouriteSongIntent {
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        try IntentPlayback.prepare()
+        guard AppState.shared.serverStore.activeServer?.id.uuidString == serverID else {
+            throw PlaybackIntentError.otherServer
+        }
+        // "Toggle" from the other state lands on `favourite`.
+        await LibraryStore.shared.toggleStar(.song, id: songID, isStarred: !favourite)
         return .result()
     }
 }

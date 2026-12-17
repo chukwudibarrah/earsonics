@@ -28,7 +28,7 @@ final class WidgetUITests: XCTestCase {
         XCUIDevice.shared.press(.home)
 
         let album = springboard.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Play '")).firstMatch
-        if !album.waitForExistence(timeout: 5) { try addRecentlyPlayedWidget() }
+        if !album.waitForExistence(timeout: 5) { try addWidget(named: "Recently Played") }
         XCTAssertTrue(album.waitForExistence(timeout: 20), "the widget shows no albums; \(dump("no-albums"))")
         attachScreenshot("widget")
         let label = album.label
@@ -41,6 +41,47 @@ final class WidgetUITests: XCTestCase {
         attachScreenshot("after tap")
     }
 
+    /// The Now Playing widget's Pause, Play and Next work the app's player.
+    /// Starts playback from the Recently Played widget (see above).
+    @MainActor
+    func testNowPlayingWidgetControlsPlayback() throws {
+        try testTappingAnAlbumPlaysIt()
+        let app = XCUIApplication()
+        XCUIDevice.shared.press(.home)
+
+        let pause = springboard.buttons["Pause"]
+        if !pause.waitForExistence(timeout: 5) { try addWidget(named: "Now Playing") }
+        XCTAssertTrue(pause.waitForExistence(timeout: 20), "the widget shows nothing playing; \(dump("np-playing"))")
+        let title = nowPlayingTitle(in: app)
+        XCUIDevice.shared.press(.home)
+
+        springboard.buttons["Pause"].tap()
+        XCTAssertTrue(springboard.buttons["Play"].waitForExistence(timeout: 15),
+                      "Pause in the widget didn't pause; \(dump("np-paused"))")
+        XCTAssertTrue(waitUntil(timeout: 10) { self.isPaused(app) }, "the app is still playing")
+        XCUIDevice.shared.press(.home)
+
+        XCTAssertTrue(springboard.buttons["Play"].waitForExistence(timeout: 5))
+        springboard.buttons["Play"].tap()
+        XCTAssertTrue(springboard.buttons["Pause"].waitForExistence(timeout: 15),
+                      "Play in the widget didn't play; \(dump("np-resumed"))")
+        attachScreenshot("now playing widget")
+
+        springboard.buttons["Next"].tap()
+        XCTAssertTrue(waitUntil(timeout: 20) {
+            let now = self.nowPlayingTitle(in: app)
+            return now != nil && now != title
+        }, "Next in the widget didn't move on from \(title ?? "nothing"); \(dump("np-next"))")
+    }
+
+    /// Whether the app's mini player is there and paused.
+    @MainActor private func isPaused(_ app: XCUIApplication) -> Bool {
+        app.activate()
+        let miniPlayer = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH 'Now playing:'")).firstMatch
+        return miniPlayer.waitForExistence(timeout: 2) && miniPlayer.buttons["Play"].exists
+    }
+
     /// What's playing, from the app's mini player (the app is opened to
     /// read it); nil unless it's playing.
     @MainActor private func nowPlayingTitle(in app: XCUIApplication) -> String? {
@@ -51,7 +92,8 @@ final class WidgetUITests: XCTestCase {
         return miniPlayer.label
     }
 
-    @MainActor private func addRecentlyPlayedWidget() throws {
+    /// Adds earsonics' widget called `name` (its first size) to the Home Screen.
+    @MainActor private func addWidget(named name: String) throws {
         // Edit the Home Screen: long-press an empty spot.
         springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).press(forDuration: 2)
         let edit = springboard.buttons["Edit"]
@@ -65,11 +107,19 @@ final class WidgetUITests: XCTestCase {
         XCTAssertTrue(search.waitForExistence(timeout: 5), "no widget search; \(dump("search"))")
         search.tap()
         search.typeText("earsonics")
-        let result = springboard.descendants(matching: .any)
+        // The search result, not the earsonics widgets already on the Home Screen.
+        let result = springboard.collectionViews["add-sheet-collection-view"].cells
             .matching(NSPredicate(format: "label BEGINSWITH 'earsonics'")).firstMatch
         XCTAssertTrue(result.waitForExistence(timeout: 10), "earsonics has no widgets; \(dump("results"))")
         result.tap()
         Thread.sleep(forTimeInterval: 2)
+        // The gallery shows one widget a page: swipe to the one wanted.
+        let named = springboard.staticTexts[name]
+        for _ in 0..<4 where !(named.exists && named.isHittable) {
+            springboard.swipeLeft()
+            Thread.sleep(forTimeInterval: 1)
+        }
+        XCTAssertTrue(named.exists, "no \(name) in the gallery; \(dump("gallery-\(name)"))")
         attachScreenshot("gallery")
         let add = springboard.buttons.matching(NSPredicate(format: "label ENDSWITH 'Add Widget'")).firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: 5), "no Add Widget in the gallery; \(dump("gallery"))")
