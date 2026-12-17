@@ -539,6 +539,46 @@ final class NowPlayingUITests: XCTestCase {
         }
     }
 
+    /// Start Radio from a song's menu: that song plays, it says so, and
+    /// songs like it follow in Up Next.
+    @MainActor
+    func testStartRadioFromASong() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        addTeardownBlock { @MainActor in app.terminate() }
+        app.launchEnvironment = [
+            "EARSONICS_UITEST_SERVER_URL": TestServer.details.url,
+            "EARSONICS_UITEST_USERNAME": TestServer.details.username,
+            "EARSONICS_UITEST_PASSWORD": TestServer.details.password,
+            "EARSONICS_UITEST_CLEAR_LOCAL_QUEUE": "1",
+        ]
+        app.launchArguments = ["-queueLaunchBehaviour", "startFresh", "-syncQueueWithServer", "NO"]
+        app.launch()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        if springboard.buttons["Not Now"].waitForExistence(timeout: 4) { springboard.buttons["Not Now"].tap() }
+
+        let album = app.buttons.matching(identifier: "albumCard").firstMatch
+        XCTAssertTrue(album.waitForExistence(timeout: 20), "no albums on Home")
+        album.tap()
+        let track = app.buttons.matching(NSPredicate(format: "label MATCHES '.*, [0-9]+:[0-9]{2}$'")).firstMatch
+        XCTAssertTrue(track.waitForExistence(timeout: 15), "no songs on the album page")
+        let title = track.label.components(separatedBy: ", ").first ?? ""
+        track.press(forDuration: 1.2)
+        app.buttons["Start Radio"].tap()
+
+        let message = app.staticTexts["message"]
+        XCTAssertTrue(waitUntil(15) { message.exists && message.label == "Radio from “\(title)”" },
+                      "no Radio message; message: \(message.exists ? message.label : "none")")
+        let miniPlayer = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Now playing: \(title), ")).firstMatch
+        XCTAssertTrue(miniPlayer.waitForExistence(timeout: 20), "“\(title)” isn't playing")
+        miniPlayer.tap()
+        app.buttons["nowPlaying.playPause"].tap()   // pause: the test needs no sound
+        app.buttons["Queue"].tap()
+        XCTAssertTrue(app.staticTexts["Up Next"].waitForExistence(timeout: 5), "nothing follows the song")
+        XCTAssertFalse(app.staticTexts["Nothing up next"].exists)
+    }
+
     @MainActor
     private func waitUntil(_ timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)

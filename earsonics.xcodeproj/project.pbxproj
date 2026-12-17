@@ -7,11 +7,30 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		8156F91130D4065C00469824 /* TVServices.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8156F91030D4065C00469824 /* TVServices.framework */; };
+		8156F91830D4065C00469824 /* TopShelf.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 8156F90E30D4065C00469824 /* TopShelf.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		8156F92430D4065D00469824 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8156F92330D4065D00469824 /* WidgetKit.framework */; };
+		8156F92630D4065D00469824 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8156F92530D4065D00469824 /* SwiftUI.framework */; };
+		8156F93130D4065F00469824 /* WidgetsExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 8156F92230D4065D00469824 /* WidgetsExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		E5C0E5C0E5C0E5C0E5C00003 /* EarsonicsCore in Frameworks */ = {isa = PBXBuildFile; productRef = E5C0E5C0E5C0E5C0E5C00002 /* EarsonicsCore */; };
 		E5C0E5C0E5C0E5C0E5C00012 /* EarsonicsCore in Frameworks */ = {isa = PBXBuildFile; productRef = E5C0E5C0E5C0E5C0E5C00011 /* EarsonicsCore */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		8156F91630D4065C00469824 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 830BB8E92FA618AC00613C0D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 8156F90D30D4065C00469824;
+			remoteInfo = TopShelf;
+		};
+		8156F92F30D4065F00469824 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 830BB8E92FA618AC00613C0D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 8156F92130D4065D00469824;
+			remoteInfo = WidgetsExtension;
+		};
 		830BB8FF2FA618AE00613C0D /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 830BB8E92FA618AC00613C0D /* Project object */;
@@ -35,7 +54,38 @@
 		};
 /* End PBXContainerItemProxy section */
 
+/* Begin PBXCopyFilesBuildPhase section */
+		8156F91D30D4065C00469824 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				8156F91830D4065C00469824 /* TopShelf.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8156F93630D4065F00469824 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				8156F93130D4065F00469824 /* WidgetsExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		8156F90E30D4065C00469824 /* TopShelf.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TopShelf.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		8156F91030D4065C00469824 /* TVServices.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = TVServices.framework; path = System/Library/Frameworks/TVServices.framework; sourceTree = SDKROOT; };
+		8156F92230D4065D00469824 /* WidgetsExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = WidgetsExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		8156F92330D4065D00469824 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = /System/Library/Frameworks/WidgetKit.framework; sourceTree = "<absolute>"; };
+		8156F92530D4065D00469824 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = /System/Library/Frameworks/SwiftUI.framework; sourceTree = "<absolute>"; };
+		8156FB1530D4068900469824 /* WidgetsExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = WidgetsExtension.entitlements; sourceTree = "<group>"; };
 		830BB8F12FA618AC00613C0D /* earsonics.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = earsonics.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		830BB8FE2FA618AE00613C0D /* earsonicsTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = earsonicsTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		830BB9082FA618AE00613C0D /* earsonicsUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = earsonicsUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -44,6 +94,20 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		8156F91C30D4065C00469824 /* Exceptions for "TopShelf" folder in "TopShelf" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 8156F90D30D4065C00469824 /* TopShelf */;
+		};
+		8156F93530D4065F00469824 /* Exceptions for "Widgets" folder in "WidgetsExtension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 8156F92130D4065D00469824 /* WidgetsExtension */;
+		};
 		A331364F30AEB6B000D4DA41 /* Exceptions for "earsonics-iOS" folder in "earsonics-iOS" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -61,6 +125,22 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		8156F91230D4065C00469824 /* TopShelf */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				8156F91C30D4065C00469824 /* Exceptions for "TopShelf" folder in "TopShelf" target */,
+			);
+			path = TopShelf;
+			sourceTree = "<group>";
+		};
+		8156F92730D4065D00469824 /* Widgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				8156F93530D4065F00469824 /* Exceptions for "Widgets" folder in "WidgetsExtension" target */,
+			);
+			path = Widgets;
+			sourceTree = "<group>";
+		};
 		830BB8F32FA618AC00613C0D /* earsonics */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
@@ -97,9 +177,31 @@
 			path = SharedApp;
 			sourceTree = "<group>";
 		};
+		E5C0E5C0E5C0E5C0E5C00040 /* SharedShelf */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = SharedShelf;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		8156F90B30D4065C00469824 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8156F91130D4065C00469824 /* TVServices.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8156F91F30D4065D00469824 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8156F92630D4065D00469824 /* SwiftUI.framework in Frameworks */,
+				8156F92430D4065D00469824 /* WidgetKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		830BB8EE2FA618AC00613C0D /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -140,15 +242,30 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		8156F90F30D4065C00469824 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				8156F91030D4065C00469824 /* TVServices.framework */,
+				8156F92330D4065D00469824 /* WidgetKit.framework */,
+				8156F92530D4065D00469824 /* SwiftUI.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
 		830BB8E82FA618AC00613C0D = {
 			isa = PBXGroup;
 			children = (
+				8156FB1530D4068900469824 /* WidgetsExtension.entitlements */,
 				830BB8F32FA618AC00613C0D /* earsonics */,
 				830BB9012FA618AE00613C0D /* earsonicsTests */,
 				830BB90B2FA618AE00613C0D /* earsonicsUITests */,
 				A331345830AEB37900D4DA41 /* earsonics-iOS */,
 				E5C0E5C0E5C0E5C0E5C00010 /* SharedApp */,
+				E5C0E5C0E5C0E5C0E5C00040 /* SharedShelf */,
 				A33134DE30AEB45900D4DA41 /* earsonics-iOSUITests */,
+				8156F91230D4065C00469824 /* TopShelf */,
+				8156F92730D4065D00469824 /* Widgets */,
+				8156F90F30D4065C00469824 /* Frameworks */,
 				830BB8F22FA618AC00613C0D /* Products */,
 			);
 			sourceTree = "<group>";
@@ -161,6 +278,8 @@
 				830BB9082FA618AE00613C0D /* earsonicsUITests.xctest */,
 				A331345730AEB37900D4DA41 /* earsonics-iOS.app */,
 				A33134DD30AEB45900D4DA41 /* earsonics-iOSUITests.xctest */,
+				8156F90E30D4065C00469824 /* TopShelf.appex */,
+				8156F92230D4065D00469824 /* WidgetsExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -168,6 +287,52 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		8156F90D30D4065C00469824 /* TopShelf */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8156F91930D4065C00469824 /* Build configuration list for PBXNativeTarget "TopShelf" */;
+			buildPhases = (
+				8156F90A30D4065C00469824 /* Sources */,
+				8156F90B30D4065C00469824 /* Frameworks */,
+				8156F90C30D4065C00469824 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				8156F91230D4065C00469824 /* TopShelf */,
+				E5C0E5C0E5C0E5C0E5C00040 /* SharedShelf */,
+			);
+			name = TopShelf;
+			packageProductDependencies = (
+			);
+			productName = TopShelf;
+			productReference = 8156F90E30D4065C00469824 /* TopShelf.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		8156F92130D4065D00469824 /* WidgetsExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8156F93230D4065F00469824 /* Build configuration list for PBXNativeTarget "WidgetsExtension" */;
+			buildPhases = (
+				8156F91E30D4065D00469824 /* Sources */,
+				8156F91F30D4065D00469824 /* Frameworks */,
+				8156F92030D4065D00469824 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				8156F92730D4065D00469824 /* Widgets */,
+				E5C0E5C0E5C0E5C0E5C00040 /* SharedShelf */,
+			);
+			name = WidgetsExtension;
+			packageProductDependencies = (
+			);
+			productName = WidgetsExtension;
+			productReference = 8156F92230D4065D00469824 /* WidgetsExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		830BB8F02FA618AC00613C0D /* earsonics */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 830BB9122FA618AE00613C0D /* Build configuration list for PBXNativeTarget "earsonics" */;
@@ -175,14 +340,17 @@
 				830BB8ED2FA618AC00613C0D /* Sources */,
 				830BB8EE2FA618AC00613C0D /* Frameworks */,
 				830BB8EF2FA618AC00613C0D /* Resources */,
+				8156F91D30D4065C00469824 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				8156F91730D4065C00469824 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				830BB8F32FA618AC00613C0D /* earsonics */,
 				E5C0E5C0E5C0E5C0E5C00010 /* SharedApp */,
+				E5C0E5C0E5C0E5C0E5C00040 /* SharedShelf */,
 			);
 			name = earsonics;
 			packageProductDependencies = (
@@ -245,14 +413,17 @@
 				A331345330AEB37900D4DA41 /* Sources */,
 				A331345430AEB37900D4DA41 /* Frameworks */,
 				A331345530AEB37900D4DA41 /* Resources */,
+				8156F93630D4065F00469824 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				8156F93030D4065F00469824 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				A331345830AEB37900D4DA41 /* earsonics-iOS */,
 				E5C0E5C0E5C0E5C0E5C00010 /* SharedApp */,
+				E5C0E5C0E5C0E5C0E5C00040 /* SharedShelf */,
 			);
 			name = "earsonics-iOS";
 			packageProductDependencies = (
@@ -295,6 +466,12 @@
 				LastSwiftUpdateCheck = 2720;
 				LastUpgradeCheck = 2640;
 				TargetAttributes = {
+					8156F90D30D4065C00469824 = {
+						CreatedOnToolsVersion = 27.2;
+					};
+					8156F92130D4065D00469824 = {
+						CreatedOnToolsVersion = 27.2;
+					};
 					830BB8F02FA618AC00613C0D = {
 						CreatedOnToolsVersion = 26.4;
 					};
@@ -336,11 +513,27 @@
 				830BB9072FA618AE00613C0D /* earsonicsUITests */,
 				A331345630AEB37900D4DA41 /* earsonics-iOS */,
 				A33134DC30AEB45900D4DA41 /* earsonics-iOSUITests */,
+				8156F90D30D4065C00469824 /* TopShelf */,
+				8156F92130D4065D00469824 /* WidgetsExtension */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		8156F90C30D4065C00469824 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8156F92030D4065D00469824 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		830BB8EF2FA618AC00613C0D /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -379,6 +572,20 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		8156F90A30D4065C00469824 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8156F91E30D4065D00469824 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		830BB8ED2FA618AC00613C0D /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -417,6 +624,16 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		8156F91730D4065C00469824 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 8156F90D30D4065C00469824 /* TopShelf */;
+			targetProxy = 8156F91630D4065C00469824 /* PBXContainerItemProxy */;
+		};
+		8156F93030D4065F00469824 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 8156F92130D4065D00469824 /* WidgetsExtension */;
+			targetProxy = 8156F92F30D4065F00469824 /* PBXContainerItemProxy */;
+		};
 		830BB9002FA618AE00613C0D /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 830BB8F02FA618AC00613C0D /* earsonics */;
@@ -435,6 +652,142 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		8156F91A30D4065C00469824 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = TopShelf/TopShelf.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = F777FR4486;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TopShelf/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = earsonics;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.3;
+				PRODUCT_BUNDLE_IDENTIFIER = com.wonderworks.earsonics.TopShelf;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = appletvos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 26.4;
+			};
+			name = Debug;
+		};
+		8156F91B30D4065C00469824 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = TopShelf/TopShelf.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = F777FR4486;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TopShelf/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = earsonics;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.3;
+				PRODUCT_BUNDLE_IDENTIFIER = com.wonderworks.earsonics.TopShelf;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = appletvos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 26.4;
+			};
+			name = Release;
+		};
+		8156F93330D4065F00469824 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CODE_SIGN_ENTITLEMENTS = WidgetsExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				EARSONICS_BUNDLE_SUFFIX_Debug = .dev;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Widgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = earsonics;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.4;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.3;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.wonderworks.earsonics$(EARSONICS_BUNDLE_SUFFIX_$(CONFIGURATION)).Widgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		8156F93430D4065F00469824 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CODE_SIGN_ENTITLEMENTS = WidgetsExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				EARSONICS_BUNDLE_SUFFIX_Debug = .dev;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Widgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = earsonics;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.4;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.3;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.wonderworks.earsonics$(EARSONICS_BUNDLE_SUFFIX_$(CONFIGURATION)).Widgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 		830BB9102FA618AE00613C0D /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -561,6 +914,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = earsonics/earsonics.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -577,10 +931,11 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.2.2;
+				MARKETING_VERSION = 2.3;
 				PRODUCT_BUNDLE_IDENTIFIER = com.wonderworks.earsonics;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
+				REGISTER_APP_GROUPS = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
@@ -596,6 +951,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = earsonics/earsonics.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -612,10 +968,11 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.2.2;
+				MARKETING_VERSION = 2.3;
 				PRODUCT_BUNDLE_IDENTIFIER = com.wonderworks.earsonics;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
+				REGISTER_APP_GROUPS = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
@@ -735,9 +1092,10 @@
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.4;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
-				MARKETING_VERSION = 2.2.2;
+				MARKETING_VERSION = 2.3;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.wonderworks.earsonics$(EARSONICS_BUNDLE_SUFFIX_$(CONFIGURATION))";
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
 				SDKROOT = iphoneos;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -778,9 +1136,10 @@
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.4;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
-				MARKETING_VERSION = 2.2.2;
+				MARKETING_VERSION = 2.3;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.wonderworks.earsonics$(EARSONICS_BUNDLE_SUFFIX_$(CONFIGURATION))";
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
 				SDKROOT = iphoneos;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -845,6 +1204,24 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		8156F91930D4065C00469824 /* Build configuration list for PBXNativeTarget "TopShelf" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8156F91A30D4065C00469824 /* Debug */,
+				8156F91B30D4065C00469824 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		8156F93230D4065F00469824 /* Build configuration list for PBXNativeTarget "WidgetsExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8156F93330D4065F00469824 /* Debug */,
+				8156F93430D4065F00469824 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		830BB8EC2FA618AC00613C0D /* Build configuration list for PBXProject "earsonics" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

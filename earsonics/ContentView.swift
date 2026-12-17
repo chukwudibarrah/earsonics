@@ -167,6 +167,19 @@ struct ContentView: View {
         // here. (The remote command center's toggle only covers presses that
         // reach the system, e.g. while the app is in the background.)
         .onPlayPauseCommand { player.togglePlayPause() }
+        // "Go to artist" / "Go to album": the page opens on the Artists tab
+        // (see `TVNavigator`), with Now Playing closed.
+        .onChange(of: TVNavigator.shared.request?.id) { _, id in
+            guard id != nil else { return }
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { showNowPlaying = false }
+            selectedTab = .artists
+        }
+        // The Top Shelf: an album's page, or Play (see `TVNavigator.open(_:)`).
+        .onOpenURL { TVNavigator.shared.open($0) }
+        .onChange(of: TVNavigator.shared.nowPlayingRequest) { _, id in
+            guard id != nil else { return }
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { showNowPlaying = true }
+        }
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: showNowPlaying)
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: player.currentSong != nil)
         .animation(.easeInOut(duration: 0.25), value: messages.banner)

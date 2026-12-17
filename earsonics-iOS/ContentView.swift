@@ -128,11 +128,17 @@ private struct MainTabs: View {
                 // "Already in playlist" from its Add to Playlist menu.
                 .overlay(alignment: .top) { MessageBanner(identifier: "nowPlaying.message") }
                 .playlistAddConfirmation()
+                .playlistPicker()
         }
         // Asks before adding duplicates to a playlist (it never did on
         // iPhone and iPad: the add silently waited for an answer). Now
         // Playing asks while it's open.
         .playlistAddConfirmation(isActive: !showsNowPlaying)
+        .playlistPicker(isActive: !showsNowPlaying)
+        // The widgets' links (see `ShelfLink`).
+        .onOpenURL { url in
+            if let link = ShelfLink(url: url) { open(link) }
+        }
         // Back in the app and not playing: offer what another device was
         // playing, if it's newer (see `AudioPlayerService.continueOffer`).
         // Also checks each minute while open and idle, since the app may
@@ -183,6 +189,35 @@ private struct MainTabs: View {
 }
 
 extension MainTabs {
+    /// Follows a widget's link: Now Playing, or Add to Playlist for the song
+    /// it showed (over whatever is on screen).
+    func open(_ link: ShelfLink) {
+        let activeServer = appState.serverStore.activeServer?.id
+        switch link {
+        case .nowPlaying:
+            Task {
+                // Opened from the widget, the app may still be bringing its queue back.
+                for _ in 0..<30 where player.currentSong == nil {
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+                if player.currentSong != nil { showsNowPlaying = true }
+            }
+        case let .addToPlaylist(songID, serverID):
+            guard serverID == activeServer else {
+                return Messages.shared.show("That song is on another server.")
+            }
+            let title = player.currentSong?.id == songID ? player.currentSong?.title
+                : ShelfStorage.loadNowPlaying().flatMap { $0.songID == songID ? $0.title : nil }
+            PlaylistPickRequest.shared.pick = PlaylistPick(songID: songID, songTitle: title)
+        case let .showAlbum(id, serverID):
+            guard serverID == activeServer else { return }
+            open(.albumID(id: id, name: ""))
+        case let .playAlbum(id, serverID):
+            guard serverID == activeServer else { return }
+            Task { await Playback.playAlbum(id, shuffle: false) }
+        }
+    }
+
     /// Opens a page from Now Playing: closes it, then pushes the page in the
     /// current tab (the Library tab from Settings or a sidebar section).
     func open(_ route: Route) {

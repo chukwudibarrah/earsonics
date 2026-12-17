@@ -443,6 +443,15 @@ public final class AudioPlayerService: NSObject {
         rebuildPlayerItems()
     }
 
+    /// Plays the song's radio (see `Radio`): the song now, then songs like
+    /// it, carrying on with more like them.
+    public func startRadio(from song: Song) async {
+        guard let srv = server else { return }
+        let songs = await Radio.songs(startingWith: song, server: srv)
+        load(songs: songs, startIndex: 0, context: .radio(songID: song.id))
+        Messages.shared.showConfirmation("Radio from “\(song.title)”")
+    }
+
     // MARK: - Volume normalisation
     /// The song's volume: its Replay Gain tags, else its on-device
     /// measurement, else a safe guess (see `VolumeNormalisation`). The old
@@ -729,26 +738,29 @@ public final class AudioPlayerService: NSObject {
         let time = itemTime + startOffset(of: item)
         recordListening(on: deck, time: time)
 
-        // Only drive UI and transition logic from the active deck
-        guard deck === activeDeck else { return }
-
-        // Keep the saved position reasonably fresh while playing, so another
-        // app picking up the queue starts close to where this one was.
-        if isPlaying, CACurrentMediaTime() - lastPositionSave > Self.positionSaveInterval {
-            lastPositionSave = CACurrentMediaTime()
-            scheduleQueueSave(after: .zero)
+        // The time and length shown follow the current song: in the second
+        // half of a crossfade that's the incoming deck, not the active one
+        // (which showed the outgoing song's for the rest of the fade).
+        if deck === listeningDeck {
+            // Keep the saved position reasonably fresh while playing, so
+            // another app picking up the queue starts close to where this one was.
+            if isPlaying, CACurrentMediaTime() - lastPositionSave > Self.positionSaveInterval {
+                lastPositionSave = CACurrentMediaTime()
+                scheduleQueueSave(after: .zero)
+            }
+            currentTime = time
+            prepareNextSongIfDue(at: time)
+            if let dur = songDuration(of: item) {
+                duration = dur
+                // Fetch the next batch well before the last song ends, so the
+                // usual prewarm/crossfade carries straight on into it.
+                if dur - time <= appCrossfadeDuration + Self.autoplayLeadTime { requestAutoplayIfNeeded() }
+            }
         }
 
-        self.currentTime = time
-        prepareNextSongIfDue(at: time)
-        if let dur = songDuration(of: item) {
-            self.duration = dur
-
-            checkTransitionPhase(currentTime: time, duration: dur)
-            // Fetch the next batch well before the last song ends, so the
-            // usual prewarm/crossfade carries straight on into it.
-            if dur - time <= appCrossfadeDuration + Self.autoplayLeadTime { requestAutoplayIfNeeded() }
-        }
+        // When to prewarm and crossfade follows the deck playing out.
+        guard deck === activeDeck, let dur = songDuration(of: item) else { return }
+        checkTransitionPhase(currentTime: time, duration: dur)
     }
 
     /// A few seconds into a song, fetches and measures the next one (see
@@ -941,6 +953,9 @@ public final class AudioPlayerService: NSObject {
         if let item = activeDeck.currentItem, item.status == .failed {
             handleActiveItemFailure(item.error)
         }
+        // A fresh time and length for system controls (CarPlay, the Lock
+        // Screen), which count on from the last update.
+        updateNowPlaying()
     }
 
     private func stopCrossfade() {
@@ -1202,8 +1217,10 @@ public final class AudioPlayerService: NSObject {
 
     /// Seconds into the current song, from the deck when a track is loaded.
     public var currentPosition: Double {
-        let item = activeDeck.currentItem
-        let deckTime = item != nil ? activeDeck.currentTime().seconds + startOffset(of: item) : .nan
+        // The deck playing the current song (the incoming one in the second
+        // half of a crossfade; see `listeningDeck`).
+        let deck = listeningDeck, item = deck.currentItem
+        let deckTime = item != nil ? deck.currentTime().seconds + startOffset(of: item) : .nan
         return deckTime.isFinite && pendingSeek == nil ? deckTime : currentTime
     }
 
@@ -1651,7 +1668,12 @@ public final class AudioPlayerService: NSObject {
         // The deck's clock where possible (`currentTime` lags by up to a
         // tick); a restored queue waiting for play only has `currentTime`.
         let elapsed = currentPosition
-        let total = duration > 0 ? duration : song.duration.map(Double.init) ?? 0
+        // The current song's own length: `duration` can still hold the
+        // previous song's, just after a crossfade's midpoint. CarPlay and the
+        // Lock Screen then showed that song's length and position all through
+        // the next one.
+        let total = songDuration(of: listeningDeck.currentItem)
+            ?? song.duration.map(Double.init) ?? max(duration, 0)
 
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: song.title,

@@ -1,3 +1,14 @@
+## 2.3: Top Shelf, widgets, Go to album & song radio
+
+- **Apple TV Top Shelf.** With earsonics in the top row of the Home Screen, the Top Shelf shows your Recently Played, Newly Added and Favourite albums. Select one to open it in the app, or press Play to start it straight away.
+- **Home Screen widgets on iPhone and iPad.** Recently Played and Favourites, in three sizes: tap a cover to play that album, or shuffle your favourites. Now Playing, in two sizes, shows the song with its cover and a moving progress bar, with Previous, Play/Pause, Next and Favourite; the larger size adds Add to Playlist. Tap anywhere else to open Now Playing. The widgets play in the background without opening the app, and carry on with your saved queue if nothing's loaded.
+- **Play/Pause in Control Center,** on the Lock Screen and on the Action button.
+- **Apple TV: Go to album and Go to artist,** from Now Playing's new More button and from a song's menu. The album opens over its artist's page, so Back goes there.
+- **Apple TV: Top songs** on artist pages, above the albums, as on iPhone and iPad.
+- **Start Radio from any song,** on every device: the song, then songs like it, carrying on until you stop it. In a song's menu and in Now Playing.
+- **CarPlay and the Lock Screen show the right time after a song change.** With crossfade on, they kept counting from the previous song's length for the whole of the next song.
+- **Tests:** the Top Shelf opening and playing an album; widgets added to the Home Screen playing an album, and the Now Playing widget's Pause, Play and Next working the player; Go to album and artist, Top songs and Start Radio on both apps, and radio's picking (including against the demo server).
+
 ## 2.2.2: Songs by title, a real shuffle & no more blank pages
 
 - **Songs (Tracks on Apple TV) is in title order.** It showed songs in the server's own order, which for Navidrome is by artist. The whole list now loads first (with a count while it does), then shows A to Z by title, numbers in order ("Track 2" before "Track 10").

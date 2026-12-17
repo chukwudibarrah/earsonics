@@ -9,12 +9,9 @@ Planned for upcoming versions. Order and contents may change; suggestions are we
 
 ### Features for every platform, as they're ready
 
-- "Go to artist" / "Go to album" from Now Playing and album pages.
-- An artist's top songs, and song "radio".
-- A Top Shelf extension on Apple TV showing recently played and newly added music.
 - Siri on Apple TV: the same requests as on iPhone and iPad.
-- Home Screen widgets: recently played and favourites, with play buttons.
 - Handoff: pick up the song from a nearby device without opening the app first.
+- Widgets that match the app's look: its Appearance setting (Dark, Light or System), midnight palette and accent colour, instead of following the phone's appearance with a fixed orange.
 
 ### Known issues
 

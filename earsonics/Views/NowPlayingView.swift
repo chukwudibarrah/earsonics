@@ -20,6 +20,7 @@ struct NowPlayingView: View {
     @State private var showNewPlaylistAlert = false
     @State private var showSleepTimer = false
     @State private var showAddToPlaylist = false
+    @State private var showMore = false
     @State private var newPlaylistName = ""
 
     var body: some View {
@@ -99,6 +100,18 @@ struct NowPlayingView: View {
             SleepTimerMenuItems()
         } message: {
             Text("Stops the music at the end of this song, or after a while.")
+        }
+        // Radio, and going to the song's album or artist (see `TVNavigator`).
+        .confirmationDialog(player.currentSong?.title ?? "", isPresented: $showMore, titleVisibility: .visible) {
+            if let song = player.currentSong {
+                Button("Start radio") { Task { await player.startRadio(from: song) } }
+                if song.albumId != nil {
+                    Button("Go to album") { Task { await TVNavigator.shared.goToAlbum(of: song) } }
+                }
+                if song.artistId != nil {
+                    Button("Go to artist") { Task { await TVNavigator.shared.goToArtist(of: song) } }
+                }
+            }
         }
         .confirmationDialog("Add to playlist", isPresented: $showAddToPlaylist, titleVisibility: .visible) {
             Button("New playlist…") {
@@ -227,7 +240,7 @@ struct NowPlayingView: View {
                     }
                     .disabled(lyrics.isEmpty && plainLyrics?.value == nil)
 
-                    // All four alike: the choices open a sheet, which works
+                    // All alike: the choices open a sheet, which works
                     // better with the remote than a menu, and looks the same.
                     SecondaryActionButton(title: player.sleepTimer == nil ? "Sleep timer" : sleepTimerTitle,
                                           icon: player.sleepTimer == nil ? "moon.zzz" : "moon.fill") {
@@ -235,6 +248,9 @@ struct NowPlayingView: View {
                     }
                     SecondaryActionButton(title: "Add to playlist", icon: "text.badge.plus") {
                         showAddToPlaylist = true
+                    }
+                    SecondaryActionButton(title: "More", icon: "ellipsis") {
+                        showMore = true
                     }
                 }
             }

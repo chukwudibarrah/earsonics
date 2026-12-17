@@ -193,6 +193,7 @@ struct NowPlayingMenu: View {
             player.cycleRepeat()
         }
         Menu("Sleep Timer", systemImage: "moon.zzz") { SleepTimerMenuItems() }
+        Button("Start Radio", systemImage: "dot.radiowaves.left.and.right") { Task { await player.startRadio(from: song) } }
         Divider()
         if let albumId = song.albumId {
             Button("Go to Album", systemImage: "square.stack") {
