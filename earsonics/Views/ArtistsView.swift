@@ -110,15 +110,26 @@ struct ArtistsView: View {
             let navigator = TVNavigator.shared
             guard let request = navigator.request, request.id != navigator.handledID else { return }
             navigator.handledID = request.id
-            var path = NavigationPath()
             switch request.destination {
             case .artist(let artist):
-                path.append(artist)
+                navPath = NavigationPath([artist])
             case .album(let album, let artist):
-                if let artist { path.append(artist) }   // so Back leads to the artist
-                path.append(album)
+                guard let artist else {
+                    navPath = NavigationPath([album])
+                    return
+                }
+                // The artist first, so Back leads there, then the album once
+                // the artist's page is in. Both pushed at once left the
+                // artist's page drawn behind the album's (pages here have no
+                // background of their own; tvOS 27.2).
+                navPath = NavigationPath([artist])
+                Task {
+                    try? await Task.sleep(for: .milliseconds(600))
+                    // Unless another request or Back changed the page meanwhile.
+                    guard TVNavigator.shared.handledID == request.id, navPath.count == 1 else { return }
+                    navPath.append(album)
+                }
             }
-            navPath = path
         }
     }
 }
