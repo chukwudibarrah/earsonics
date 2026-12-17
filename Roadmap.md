@@ -11,6 +11,7 @@ Planned for upcoming versions. Order and contents may change; suggestions are we
 
 - Siri on Apple TV: the same requests as on iPhone and iPad.
 - Handoff: pick up the song from a nearby device without opening the app first.
+- Widgets that match the app's look: its Appearance setting (Dark, Light or System), midnight palette and accent colour, instead of following the phone's appearance with a fixed orange.
 
 ### Known issues
 
