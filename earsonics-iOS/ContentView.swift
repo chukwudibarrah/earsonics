@@ -28,6 +28,8 @@ struct ContentView: View {
         .environment(\.appAccent, appState.accentColor)
         .preferredColorScheme(appearance.colorScheme)
         .overlay(alignment: .top) { MessageBanner() }
+        // Handoff from the user's other iPhone or iPad (see Handoff.swift).
+        .onContinueUserActivity(HandoffState.activityType) { HandoffReceiver.continue($0) }
     }
 }
 

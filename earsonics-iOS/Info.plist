@@ -21,6 +21,10 @@
 	<array>
 		<string>INMediaCategoryMusic</string>
 	</array>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>com.wonderworks.earsonics.listening</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
