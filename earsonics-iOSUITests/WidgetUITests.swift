@@ -74,6 +74,75 @@ final class WidgetUITests: XCTestCase {
         }, "Next in the widget didn't move on from \(title ?? "nothing"); \(dump("np-next"))")
     }
 
+    /// The widgets follow the app's Theme, not the phone's appearance:
+    /// Light in the app gives a light widget, and back to Dark a dark one.
+    /// (Leaves the app on Dark and Orange, its defaults.)
+    @MainActor
+    func testWidgetsFollowTheAppsTheme() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        addTeardownBlock { @MainActor in app.terminate() }
+        app.launchEnvironment = [
+            "EARSONICS_UITEST_SERVER_URL": TestServer.details.url,
+            "EARSONICS_UITEST_USERNAME": TestServer.details.username,
+            "EARSONICS_UITEST_PASSWORD": TestServer.details.password,
+        ]
+        app.launch()
+        if springboard.buttons["Not Now"].waitForExistence(timeout: 4) { springboard.buttons["Not Now"].tap() }
+        XCUIDevice.shared.press(.home)
+        let widget = springboard.icons.matching(NSPredicate(format: "value == 'Widget' AND label BEGINSWITH 'earsonics'"))
+            .firstMatch
+        if !widget.waitForExistence(timeout: 5) { try addWidget(named: "Recently Played") }
+        XCTAssertTrue(widget.waitForExistence(timeout: 10), "no earsonics widget; \(dump("theme-widget"))")
+
+        try setTheme("Light", accent: "Blue", in: app)
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(waitUntil(timeout: 20) { self.backgroundBrightness(of: widget) > 0.8 },
+                      "the widget isn't light (\(backgroundBrightness(of: widget))); \(dump("theme-light"))")
+        attachScreenshot("light theme")
+
+        try setTheme("Dark", accent: "Orange", in: app)
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(waitUntil(timeout: 20) { self.backgroundBrightness(of: widget) < 0.2 },
+                      "the widget isn't dark (\(backgroundBrightness(of: widget))); \(dump("theme-dark"))")
+        attachScreenshot("dark theme")
+    }
+
+    /// Picks the theme and highlight colour in the app's Settings.
+    @MainActor private func setTheme(_ theme: String, accent: String, in app: XCUIApplication) throws {
+        app.activate()
+        let settings = app.tabBars.buttons["Settings"].exists ? app.tabBars.buttons["Settings"] : app.buttons["Settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 10), "no Settings tab")
+        settings.tap()
+        let segment = app.segmentedControls.buttons[theme]
+        if !segment.exists {
+            let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Appearance'")).firstMatch
+            XCTAssertTrue(card.waitForExistence(timeout: 5), "no Appearance in Settings")
+            card.tap()
+        }
+        XCTAssertTrue(segment.waitForExistence(timeout: 5), "no \(theme) theme")
+        segment.tap()
+        app.buttons[accent].tap()
+    }
+
+    /// How bright the widget's background is (0 black to 1 white), from a
+    /// spot at its left edge halfway down, inside its margin. (The element
+    /// also covers the name under the widget, so its width gives the
+    /// widget's height: the widgets used are square.)
+    @MainActor private func backgroundBrightness(of widget: XCUIElement) -> CGFloat {
+        let frame = widget.frame
+        let screenshot = XCUIScreen.main.screenshot().image
+        guard let image = screenshot.cgImage else { return -1 }
+        let scale = CGFloat(image.width) / screenshot.size.width
+        let x = Int((frame.minX + 8) * scale), y = Int((frame.minY + frame.width / 2) * scale)
+        var pixel = [UInt8](repeating: 0, count: 4)
+        guard let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return -1 }
+        context.draw(image, in: CGRect(x: -x, y: y - image.height + 1, width: image.width, height: image.height))
+        return (CGFloat(pixel[0]) + CGFloat(pixel[1]) + CGFloat(pixel[2])) / (3 * 255)
+    }
+
     /// Whether the app's mini player is there and paused.
     @MainActor private func isPaused(_ app: XCUIApplication) -> Bool {
         app.activate()

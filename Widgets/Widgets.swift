@@ -111,7 +111,7 @@ struct ShelfWidgetView: View {
                 grid
             }
         }
-        .containerBackground(.fill.tertiary, for: .widget)
+        .appTheme()
     }
 
     private var header: some View {
@@ -125,7 +125,6 @@ struct ShelfWidgetView: View {
                     Image(systemName: "shuffle")
                         .font(.subheadline.weight(.semibold))
                 }
-                .tint(.orange)
                 .accessibilityLabel("Shuffle favourite songs")
             }
         }

@@ -65,7 +65,7 @@ struct NowPlayingWidgetView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
         }
-        .containerBackground(.fill.tertiary, for: .widget)
+        .appTheme()
         // Anywhere but a button opens Now Playing in the app.
         .widgetURL(ShelfLink.nowPlaying.url)
     }
@@ -183,7 +183,6 @@ private struct Progress: View {
                 .foregroundStyle(.secondary)
             }
         }
-        .tint(.orange)
     }
 }
 
@@ -224,7 +223,7 @@ private struct FavouriteButton: View {
                                               favourite: !snapshot.isStarred)) {
             Image(systemName: snapshot.isStarred ? "heart.fill" : "heart")
                 .font(.title3)
-                .foregroundStyle(snapshot.isStarred ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                .foregroundStyle(snapshot.isStarred ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
                 .contentTransition(.symbolEffect(.replace))
         }
         .buttonStyle(.plain)
@@ -243,6 +242,7 @@ struct PlayPauseControl: ControlWidget {
             } valueLabel: { isOn in
                 Label(isOn ? "Playing" : "Paused", systemImage: isOn ? "pause.fill" : "play.fill")
             }
+            .tint(ShelfStorage.loadTheme().accent.color)
         }
         .displayName("Play/Pause")
         .description("Plays or pauses earsonics.")
