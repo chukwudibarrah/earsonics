@@ -9,7 +9,6 @@ Planned for upcoming versions. Order and contents may change; suggestions are we
 
 ### Features for every platform, as they're ready
 
-- Siri on Apple TV: the same requests as on iPhone and iPad.
 - Handoff: pick up the song from a nearby device without opening the app first.
 
 ### Known issues
