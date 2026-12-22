@@ -31,7 +31,9 @@ struct ShelfTests {
 
     @Test func savesAndLoadsTheSnapshot() throws {
         // The test host has the App Group; without it there's nothing to save to.
-        guard ShelfStorage.directory != nil else { return }
+        guard let directory = ShelfStorage.directory else { return }
+        // The only part of the container a real Apple TV lets apps write to.
+        #expect(directory.path.hasSuffix("/Library/Caches/Shelf"))
         let previous = ShelfStorage.load()
         defer { if let previous { try? ShelfStorage.save(previous) } else { ShelfStorage.clear() } }
 

@@ -34,9 +34,17 @@ nonisolated enum ShelfStorage {
 
     /// The shared container's folder for the snapshot and covers; nil if the
     /// App Group isn't available (a build without the entitlement).
+    ///
+    /// On Apple TV it's in the container's Library/Caches: a real one refuses
+    /// writes anywhere else in there (the simulator doesn't). The system may
+    /// empty it when space runs low; the app fills it again when next used.
     static var directory: URL? {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)?
-            .appendingPathComponent("Shelf", isDirectory: true)
+        let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)
+        #if os(tvOS)
+        return container?.appendingPathComponent("Library/Caches/Shelf", isDirectory: true)
+        #else
+        return container?.appendingPathComponent("Shelf", isDirectory: true)
+        #endif
     }
 
     static var coversDirectory: URL? { directory?.appendingPathComponent("Covers", isDirectory: true) }
