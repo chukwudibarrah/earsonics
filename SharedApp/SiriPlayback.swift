@@ -2,11 +2,10 @@
 import AppIntents
 import EarsonicsCore
 
-// Siri and Shortcuts on every device: "Play my favourites in earsonics",
+// Siri and Shortcuts on iPhone and iPad: "Play my favourites in earsonics",
 // "Shuffle my music in earsonics" and a playlist by name. Audio playback
-// intents, so Siri starts the music without opening the app. Each app lists
-// its phrases itself (EarsonicsShortcuts on iPhone and iPad, TVShortcuts on
-// Apple TV).
+// intents, so Siri starts the music without opening the app. The app lists its
+// phrases in EarsonicsShortcuts. `IntentPlayback` is used on Apple TV too.
 //
 // The intent type names and the playlist entity's id are what saved
 // shortcuts store: don't rename them.
@@ -64,16 +63,9 @@ enum IntentPlayback {
     }
 }
 
-#if os(tvOS)
-/// Siri's "Play my favourites". (On iPhone and iPad it's declared with the
-/// widgets' intents, in SharedShelf/ShelfIntents, as the Favourites widget
-/// uses it too; that file isn't in the Apple TV app.)
-struct PlayFavouritesIntent: AudioPlaybackIntent {
-    static let title: LocalizedStringResource = "Play Favourites"
-    static let description = IntentDescription("Shuffles the songs you’ve starred.")
-}
-#endif
-
+// The intents behind the iPhone and iPad app's phrases and shortcuts. Apple TV
+// has no App Shortcuts; everything asked of Siri there goes to SiriMediaHandler.
+#if os(iOS)
 // Declared with the widgets' intents (SharedShelf/ShelfIntents), which the
 // Favourites widget uses too.
 extension PlayFavouritesIntent {
@@ -173,3 +165,4 @@ struct PlaylistQuery: EntityStringQuery {
         try await all()
     }
 }
+#endif

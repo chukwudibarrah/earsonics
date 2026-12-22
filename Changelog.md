@@ -1,9 +1,10 @@
 ## 2.4: Widgets in the app's colours, Siri on Apple TV & Handoff
 
 - **Widgets match the app.** The Home Screen widgets and the Control Center control use the app's Settings › Appearance: its theme (Dark, Light, or System to follow the phone), the midnight palette and your highlight colour. They used to follow the phone's light or dark mode, with a fixed orange.
-- **Siri on Apple TV.** "Play my favourites in earsonics", "Shuffle my music in earsonics", "Play <playlist> in earsonics", and "Play music in earsonics", which carries on with your queue or shuffles your music. Albums, artists and songs by name stay iPhone and iPad only: Siri on Apple TV doesn't pass a request's name on to apps. earsonics appears in Settings › General › Use with Ask Siri.
+- **Siri on Apple TV.** Ask for any album, artist, song, playlist or genre on your server, as on iPhone and iPad ("Play Blue Lines by Massive Attack in earsonics"), or "Play my favourites in earsonics". "Play music in earsonics" plays your favourites too, or carries on with your queue if you have none. Playlists are found even if Siri slightly mishears the name. earsonics appears in Settings › General › Use with Ask Siri.
+- **Siri on iPhone and iPad** also finds a playlist whose name it slightly misheard, plays an artist when that's all you name (it used to shuffle your whole library), and asks your server for less, so it answers sooner.
 - **Handoff between iPhone and iPad.** What's playing shows in the app switcher of your other iPhone or iPad (signed in to the same Apple Account); open it there to carry on with the same queue, song and moment, on the same server.
-- **Tests:** the widgets follow the app's theme (read from the screen), Siri's requests on Apple TV play against the demo server, and Handoff picks the right queue, song, server and moment.
+- **Tests:** the widgets follow the app's theme (read from the screen), Siri's requests find the right music on the demo server, and Handoff picks the right queue, song, server and moment.
 
 ## 2.3: Top Shelf, widgets, Go to album & song radio
 

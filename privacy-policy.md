@@ -1,6 +1,6 @@
 # earsonics privacy policy
 
-Last updated: 9 November 2026
+Last updated: 22 December 2026
 
 ## Overview
 
@@ -58,6 +58,8 @@ We never see any of this data. earsonics is only a client: it talks to your serv
 ## Apple TV system features
 
 Like other music apps, earsonics shares the current song's title, artist, album and cover art with tvOS. This shows what's playing in Control Center and lets the Siri Remote and other remotes control playback. This information stays within Apple's system features on your device.
+
+**Siri.** If you ask Siri to play something in earsonics, Apple handles your voice under its own privacy policy; earsonics never receives a recording. Siri gives earsonics the words it needs, such as the name of an album, artist or playlist. earsonics looks those up on your server, and tells Siri the title and artist of what it found.
 
 ## Third-party services
 
