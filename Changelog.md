@@ -5,6 +5,7 @@
 - **Siri on iPhone and iPad** also finds a playlist whose name it slightly misheard, plays an artist when that's all you name (it used to shuffle your whole library), and asks your server for less, so it answers sooner.
 - **The Apple TV Top Shelf shows your albums.** Added in 2.3, it stayed empty on a real Apple TV: the app saved the albums somewhere only the simulator allows.
 - **Handoff between iPhone and iPad.** What's playing shows in the app switcher of your other iPhone or iPad (signed in to the same Apple Account); open it there to carry on with the same queue, song and moment, on the same server.
+- **Deleting a server deletes its downloads** on iPhone and iPad, after asking and saying how much music goes. It used to leave them on the device, out of reach; any left by servers you deleted before are cleared when the app opens.
 - **The privacy policy covers iPhone and iPad** as well as Apple TV: downloads, widgets, Handoff, Siri and CarPlay.
 - **Tests:** the widgets follow the app's theme (read from the screen), Siri's requests find the right music on the demo server, and Handoff picks the right queue, song, server and moment.
 

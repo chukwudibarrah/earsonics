@@ -263,6 +263,8 @@ struct ServerListView: View {
     @Environment(AppState.self) private var appState
     @State private var editing: Server?
     @State private var isAdding = false
+    /// A server with downloads, waiting for the user to confirm.
+    @State private var deleting: Server?
 
     var body: some View {
         List {
@@ -293,18 +295,15 @@ struct ServerListView: View {
                             .buttonStyle(.glass)
                     }
                     .swipeActions {
-                        Button("Delete", role: .destructive) {
-                            appState.serverStore.delete(server)
-                            appState.syncActiveServer()
-                        }
+                        // Not "destructive" when it asks first: that role takes
+                        // the row away before the answer.
+                        Button("Delete", role: hasDownloads(server) ? nil : .destructive) { askToDelete(server) }
+                            .tint(.red)
                         Button("Edit") { editing = server }
                     }
                     .contextMenu {
                         Button("Edit", systemImage: "pencil") { editing = server }
-                        Button("Delete", systemImage: "trash", role: .destructive) {
-                            appState.serverStore.delete(server)
-                            appState.syncActiveServer()
-                        }
+                        Button("Delete", systemImage: "trash", role: .destructive) { askToDelete(server) }
                     }
                     .listRowBackground(Palette.card)
                 }
@@ -321,6 +320,36 @@ struct ServerListView: View {
         .navigationTitle("Servers")
         .sheet(isPresented: $isAdding) { NavigationStack { ServerEditView() } }
         .sheet(item: $editing) { server in NavigationStack { ServerEditView(editing: server) } }
+        .alert("Delete “\(deleting?.name ?? "")”?",
+               isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } },
+               presenting: deleting) { server in
+            Button("Delete Server and Downloads", role: .destructive) { delete(server) }
+            Button("Cancel", role: .cancel) {}
+        } message: { server in
+            Text(downloadsWarning(server))
+        }
+    }
+
+    private func hasDownloads(_ server: Server) -> Bool {
+        !DownloadStore.shared.index(for: server.id).entries.isEmpty
+    }
+
+    /// Deletes a server, asking first if music would go with it.
+    private func askToDelete(_ server: Server) {
+        if hasDownloads(server) { deleting = server } else { delete(server) }
+    }
+
+    private func delete(_ server: Server) {
+        appState.serverStore.delete(server)
+        appState.syncActiveServer()
+    }
+
+    private func downloadsWarning(_ server: Server) -> String {
+        let index = DownloadStore.shared.index(for: server.id)
+        let count = index.entries.values.filter(\.isDownloaded).count
+        let music = count > 0 ? "This also deletes \(count.counted("downloaded song")) (\(bytes(index.totalBytes))) from this device."
+                              : "This also cancels its unfinished downloads."
+        return music + " The music on your server isn’t changed."
     }
 }
 
