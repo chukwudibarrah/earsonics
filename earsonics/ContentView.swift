@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import AppIntents
 import EarsonicsCore
 
 struct ContentView: View {
@@ -179,6 +180,12 @@ struct ContentView: View {
         .onChange(of: TVNavigator.shared.nowPlayingRequest) { _, id in
             guard id != nil else { return }
             withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { showNowPlaying = true }
+        }
+        // Siri can name this server's playlists ("Play Road Trip in
+        // earsonics"); without them it takes the nearest phrase it knows.
+        .task(id: appState.activeServerID) {
+            await LibraryStore.shared.loadPlaylists()
+            TVShortcuts.updateAppShortcutParameters()
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: showNowPlaying)
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: player.currentSong != nil)
