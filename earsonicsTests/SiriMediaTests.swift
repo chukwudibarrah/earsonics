@@ -71,6 +71,24 @@ struct SiriMediaTests {
         #expect(await find(nil, .music, artist: artist.name)?.id.hasPrefix("artist:") == true)
     }
 
+    /// Siri on Apple TV doesn't say "J. Cole" is an artist, and the server
+    /// finds an artist's albums by the artist's name too.
+    @Test func anArtistsNameAloneIsTheArtist() async throws {
+        let album = try #require(try await SubsonicClient.shared.getRandomSongs(size: 50, server: demo)
+            .first { $0.artist?.isEmpty == false })
+        let results = try await SubsonicClient.shared.search(query: album.artist ?? "", server: demo)
+        let artist = try #require(results.artists.first)
+        #expect(await find(artist.name)?.id.hasPrefix("artist:") == true)
+    }
+
+    @Test func genresSpeltAnotherWay() {
+        #expect(SiriMedia.genre(heard: "Afro-Beat", in: ["Folk", "Afrobeat"]) == 1)
+        #expect(SiriMedia.genre(heard: "Afro-Beat", in: ["Folk", "Afrobeats"]) == 1)
+        #expect(SiriMedia.genre(heard: "Hip-Hop", in: ["Trip Hop", "hip hop"]) == 1)
+        #expect(SiriMedia.genre(heard: "Folk", in: ["Indie Folk", "Folk"]) == 1)
+        #expect(SiriMedia.genre(heard: "Reggae", in: ["Rock", "Soul"]) == nil)
+    }
+
     @Test func playlistByName() async throws {
         // A server without playlists has nothing to check.
         guard let playlist = try await SubsonicClient.shared.getPlaylists(server: demo)

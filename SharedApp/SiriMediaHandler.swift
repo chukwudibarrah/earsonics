@@ -127,19 +127,27 @@ enum SiriMedia {
         func search() async -> SearchResult? {
             try? await client.search(query: wantedName, artistCount: 5, albumCount: 5, songCount: 10, server: server)
         }
-        func found(_ wanted: INMediaItemType, in results: SearchResult?) -> Match? {
+        /// The result with just that name, or else (unless `exactly`) the
+        /// server's first.
+        func found(_ wanted: INMediaItemType, in results: SearchResult?, exactly: Bool = false) -> Match? {
             guard let results else { return nil }
+            let heard = letters(wantedName)
             func byArtist(_ value: String?) -> Bool {
                 guard let artist, !artist.isEmpty else { return true }
                 return value?.localizedStandardContains(artist) ?? false
             }
+            func pick<T>(_ items: [T], _ name: (T) -> String) -> T? {
+                items.first { letters(name($0)) == heard } ?? (exactly ? nil : items.first)
+            }
             switch wanted {
             case .album:
-                return results.albums.first { byArtist($0.artist) }.map { item("album:\($0.id)", $0.name, .album, artist: $0.artist) }
+                return pick(results.albums.filter { byArtist($0.artist) }, \.name)
+                    .map { item("album:\($0.id)", $0.name, .album, artist: $0.artist) }
             case .artist:
-                return results.artists.first.map { item("artist:\($0.id)", $0.name, .artist) }
+                return pick(results.artists, \.name).map { item("artist:\($0.id)", $0.name, .artist) }
             case .song:
-                return results.songs.first { byArtist($0.artist) }.map { item("song:\($0.id)", $0.title, .song, artist: $0.artist) }
+                return pick(results.songs.filter { byArtist($0.artist) }, \.title)
+                    .map { item("song:\($0.id)", $0.title, .song, artist: $0.artist) }
             default:
                 return nil
             }
@@ -154,11 +162,22 @@ enum SiriMedia {
         case .song:     return found(.song, in: await search())
         case .genre:    return await genreItem(name, server: server)
         default:
-            // Unspecified: the closest kind, most specific first. The server is
-            // asked for everything at once, as Siri doesn't wait long.
+            // Unspecified (on Apple TV, always but for playlists and genres).
+            // The server is asked for everything at once, as Siri doesn't
+            // wait long.
             async let search = search()
-            if let match = await playlist() { return match }
+            let playlist = await playlist()
             let results = await search
+            // Something with just that name comes first: a server also finds an
+            // artist's albums by the artist's name, so "J. Cole" would play
+            // one of them.
+            if let playlist, letters(playlist.title) == letters(name) { return playlist }
+            let named: [INMediaItemType] = (artist ?? "").isEmpty ? [.artist, .album, .song] : [.album, .song]
+            for kind in named {
+                if let match = found(kind, in: results, exactly: true) { return match }
+            }
+            // Then the closest kind, most specific first.
+            if let playlist { return playlist }
             for kind in [INMediaItemType.album, .artist, .song] {
                 if let match = found(kind, in: results) { return match }
             }
@@ -167,15 +186,19 @@ enum SiriMedia {
         }
     }
 
+    /// A name as it sounds, for comparing: "J. Cole" is "J Cole", and
+    /// "Afro-Beat" is "Afrobeat".
+    nonisolated static func letters(_ text: String) -> [Character] {
+        let words = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+            .split { !$0.isLetter && !$0.isNumber }
+        let telling = words.filter { !["my", "the", "playlist"].contains($0) }
+        return Array((telling.isEmpty ? words : telling).joined())
+    }
+
     /// The one of `names` that's nearly what Siri heard ("newest" for "New
     /// test playlist"): a letter or so different, ignoring spaces and words
     /// like "playlist". Nil if none is close, or two are equally close.
     nonisolated static func closest(to heard: String, in names: [String]) -> Int? {
-        func letters(_ text: String) -> [Character] {
-            let words = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
-                .split { !$0.isLetter && !$0.isNumber }
-            return Array(words.filter { !["my", "the", "playlist"].contains($0) }.joined())
-        }
         func distance(_ a: [Character], _ b: [Character]) -> Int {
             var row = Array(0...b.count)
             for (i, x) in a.enumerated() {
@@ -202,9 +225,19 @@ enum SiriMedia {
     }
 
     private static func genreItem(_ name: String, server: Server) async -> Match? {
-        let genres = (try? await SubsonicClient.shared.getGenres(server: server)) ?? []
-        return genres.first { $0.value.compare(name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
-            .map { item("genre:\($0.value)", $0.value, .genre) }
+        let genres = ((try? await SubsonicClient.shared.getGenres(server: server)) ?? []).map(\.value)
+        return genre(heard: name, in: genres).map { item("genre:\(genres[$0])", genres[$0], .genre) }
+    }
+
+    /// Siri has its own spellings of genres ("Afro-Beat"); the server's come
+    /// from the files' tags ("Afrobeats").
+    nonisolated static func genre(heard: String, in names: [String]) -> Int? {
+        let wanted = letters(heard)
+        guard !wanted.isEmpty else { return nil }
+        return names.firstIndex { $0.compare(heard, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
+            ?? names.firstIndex { letters($0) == wanted }
+            ?? names.firstIndex { letters($0) == wanted + ["s"] || letters($0) + ["s"] == wanted }
+            ?? closest(to: heard, in: names)
     }
 
     private static func item(_ id: String, _ title: String, _ type: INMediaItemType, artist: String? = nil) -> Match {
