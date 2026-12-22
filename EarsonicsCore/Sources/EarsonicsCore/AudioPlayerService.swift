@@ -1415,6 +1415,34 @@ public final class AudioPlayerService: NSObject {
 
     /// Plays the other device's queue from where it was.
     public func accept(_ offer: ContinueOffer) {
+        replaceAndPlay(offer.snapshot)
+    }
+
+    /// Picks up what another device handed off (see `HandoffState`), on the
+    /// active server: the queue it saved there, at the song, or else just
+    /// the song; from where it had got to. False if the song couldn't be
+    /// found.
+    public func continueHandoff(_ state: HandoffState) async -> Bool {
+        guard let srv = server else { return false }
+        let client = SubsonicClient.shared
+        var queue: PlayQueue?
+        // The other device saves its queue as it hands off, so it may not
+        // be there yet: one more look shortly after.
+        for attempt in 0..<2 where queue == nil {
+            if attempt > 0 { try? await Task.sleep(for: .seconds(2)) }
+            queue = HandoffPlayback.queue(from: try? await client.getPlayQueue(server: srv), songID: state.songID,
+                                          repeatMode: repeatMode)
+        }
+        if queue == nil, let song = try? await client.getSong(id: state.songID, server: srv) {
+            queue = PlayQueue(entries: [QueueEntry(song: song)], currentIndex: 0, repeatMode: repeatMode,
+                              context: .mix)
+        }
+        guard let queue, server?.id == srv.id else { return false }
+        replaceAndPlay(QueueSnapshot(queue: queue, position: state.position(at: .now), savedAt: .now))
+        return true
+    }
+
+    private func replaceAndPlay(_ snapshot: QueueSnapshot) {
         // Drop whatever is loaded, so playing starts the restored queue at
         // its saved position rather than resuming the old song.
         resetTransition()
@@ -1423,7 +1451,7 @@ public final class AudioPlayerService: NSObject {
         deckB.pause()
         setItem(nil, on: deckB)
         activeDeck = deckA
-        restore(offer.snapshot, startPlaying: true)
+        restore(snapshot, startPlaying: true)
     }
 
     /// Loads a saved queue without starting a stream; the first play picks

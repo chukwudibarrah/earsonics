@@ -17,6 +17,8 @@ struct EarsonicsPhoneApp: App {
         Messages.shared.confirmsActions = true
         // The Now Playing widget and the Play/Pause control follow the player.
         NowPlayingPublisher.shared.start()
+        WidgetThemePublisher.shared.start()
+        HandoffPublisher.shared.start()
     }
 
     var body: some Scene {

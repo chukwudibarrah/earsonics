@@ -1,3 +1,10 @@
+## 2.4: Widgets in the app's colours, Siri on Apple TV & Handoff
+
+- **Widgets match the app.** The Home Screen widgets and the Control Center control use the app's Settings › Appearance: its theme (Dark, Light, or System to follow the phone), the midnight palette and your highlight colour. They used to follow the phone's light or dark mode, with a fixed orange.
+- **Siri on Apple TV.** "Play my favourites in earsonics", "Shuffle my music in earsonics", "Play <playlist> in earsonics", and "Play music in earsonics", which carries on with your queue or shuffles your music. Albums, artists and songs by name stay iPhone and iPad only: Siri on Apple TV doesn't pass a request's name on to apps. earsonics appears in Settings › General › Use with Ask Siri.
+- **Handoff between iPhone and iPad.** What's playing shows in the app switcher of your other iPhone or iPad (signed in to the same Apple Account); open it there to carry on with the same queue, song and moment, on the same server.
+- **Tests:** the widgets follow the app's theme (read from the screen), Siri's requests on Apple TV play against the demo server, and Handoff picks the right queue, song, server and moment.
+
 ## 2.3: Top Shelf, widgets, Go to album & song radio
 
 - **Apple TV Top Shelf.** With earsonics in the top row of the Home Screen, the Top Shelf shows your Recently Played, Newly Added and Favourite albums. Select one to open it in the app, or press Play to start it straight away.
