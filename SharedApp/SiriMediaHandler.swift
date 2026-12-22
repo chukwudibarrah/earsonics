@@ -1,4 +1,4 @@
-// earsonics-iOS/Intents/SiriMediaHandler.swift
+// SharedApp/SiriMediaHandler.swift
 import Intents
 import UIKit
 import EarsonicsCore
@@ -6,7 +6,8 @@ import EarsonicsCore
 /// Hands Siri's music requests to the app ("Play my favourites in
 /// earsonics", "Play Blue Lines by Massive Attack in earsonics"). "Play … in
 /// <app>" is Siri's media wording, so these arrive as INPlayMediaIntent
-/// rather than as the app's own shortcuts.
+/// rather than as the app's own shortcuts. On Apple TV they're the only way
+/// in: App Shortcuts (an app's own phrases) aren't supported there.
 final class SiriAppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, handlerFor intent: INIntent) -> Any? {
         intent is INPlayMediaIntent ? SiriMediaHandler() : nil
@@ -20,7 +21,13 @@ nonisolated final class SiriMediaHandler: NSObject, INPlayMediaIntentHandling, @
         let search = intent.mediaSearch
         let match = await SiriMedia.find(name: search?.mediaName, type: search?.mediaType ?? .unknown,
                                          artist: search?.artistName, genres: search?.genreNames ?? [],
-                                         reference: search?.reference ?? .unknown)
+                                         reference: search?.reference ?? .unknown,
+                                         // No search at all is "Play earsonics".
+                                         resume: search == nil || intent.resumePlayback == true,
+                                         shuffled: intent.playShuffled ?? false)
+        #if DEBUG
+        await SiriRequestLog.add("asked: \(intent)\nsearch: \(search.map { "\($0)" } ?? "none")\nfound: \(match.map { "\($0.id) \($0.title)" } ?? "nothing")")
+        #endif
         guard let match else {
             return [INPlayMediaMediaItemResolutionResult(mediaItemResolutionResult: .unsupported())]
         }
@@ -34,6 +41,9 @@ nonisolated final class SiriMediaHandler: NSObject, INPlayMediaIntentHandling, @
             return INPlayMediaIntentResponse(code: .failure, userActivity: nil)
         }
         let played = await SiriMedia.play(identifier, shuffle: intent.playShuffled ?? false)
+        #if DEBUG
+        await SiriRequestLog.add("played \(identifier): \(played)")
+        #endif
         return INPlayMediaIntentResponse(code: played ? .success : .failure, userActivity: nil)
     }
 }
@@ -52,41 +62,73 @@ enum SiriMedia {
     }
 
     static func find(name rawName: String?, type: INMediaItemType, artist: String?, genres: [String],
-                     reference: INMediaReference) async -> Match? {
+                     reference: INMediaReference, resume: Bool = false, shuffled: Bool = false,
+                     server: Server? = nil) async -> Match? {
         let appState = AppState.shared   // starts the app's state if Siri launched it
-        guard appState.serverStore.activeServer != nil else { return nil }
+        guard let server = server ?? appState.serverStore.activeServer else { return nil }
         let client = SubsonicClient.shared
-        let name = rawName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        var name = rawName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        var type = type
+        if name.isEmpty, genres.isEmpty, let artist, !artist.isEmpty {
+            // "Play something by Masego": only the artist is named.
+            name = artist
+            type = .artist
+        }
         let lowered = name.lowercased()
 
         // "Play earsonics", "resume earsonics".
         if name.isEmpty, genres.isEmpty {
+            #if os(tvOS)
+            // Siri on Apple TV leaves out the word in "Play my favourites":
+            // the request arrives with an empty search. So does "Play music"
+            // (Apple says that has the type music; on tvOS 27.4 beta it
+            // doesn't), so the two can't be told apart, and both play these.
+            if type == .unknown, reference == .unknown, !resume, !shuffled,
+               let starred = try? await client.getStarred(server: server).songs, !starred.isEmpty {
+                return item("favourites", "Favourites", .playlist)
+            }
+            // Carries on with the queue, the saved one included (see `play`).
+            return item("resume", "earsonics", .music)
+            #else
             if reference == .currentlyPlaying || AudioPlayerService.shared.currentSong != nil {
                 return item("resume", "earsonics", .music)
             }
             return item("library", "Your music", .music)
+            #endif
         }
         if ["favourite", "favorite", "liked", "starred", "loved"].contains(where: lowered.contains) {
             return item("favourites", "Favourites", .playlist)
         }
+        #if os(iOS)
         if ["download", "offline"].contains(where: lowered.contains) {
             return item("downloads", "Downloads", .playlist)
         }
+        #endif
         if ["my music", "my library", "some music", "music", "anything", "something"].contains(lowered) {
             return item("library", "Your music", .music)
         }
         if name.isEmpty, let genre = genres.first {
-            return await genreItem(genre)
+            return await genreItem(genre, server: server)
         }
 
+        let wantedName = name
         func playlist() async -> Match? {
-            let playlists = (try? await client.getPlaylists()) ?? []
-            let found = playlists.first { $0.name.compare(name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
-                ?? playlists.first { $0.name.localizedStandardContains(name) }
+            let playlists = (try? await client.getPlaylists(server: server)) ?? []
+            let found = playlists.first { $0.name.compare(wantedName, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
+                ?? playlists.first { $0.name.localizedStandardContains(wantedName) }
             return found.map { item("playlist:\($0.id)", $0.name, .playlist) }
         }
-        func found(_ wanted: INMediaItemType) async -> Match? {
-            guard let results = try? await client.search(query: name, artistCount: 5, albumCount: 5, songCount: 10) else { return nil }
+        /// For when nothing has the name Siri heard.
+        func soundalikePlaylist() async -> Match? {
+            let playlists = (try? await client.getPlaylists(server: server)) ?? []
+            return closest(to: wantedName, in: playlists.map(\.name))
+                .map { item("playlist:\(playlists[$0].id)", playlists[$0].name, .playlist) }
+        }
+        func search() async -> SearchResult? {
+            try? await client.search(query: wantedName, artistCount: 5, albumCount: 5, songCount: 10, server: server)
+        }
+        func found(_ wanted: INMediaItemType, in results: SearchResult?) -> Match? {
+            guard let results else { return nil }
             func byArtist(_ value: String?) -> Bool {
                 guard let artist, !artist.isEmpty else { return true }
                 return value?.localizedStandardContains(artist) ?? false
@@ -104,23 +146,63 @@ enum SiriMedia {
         }
 
         switch type {
-        case .playlist: return await playlist()
-        case .album:    return await found(.album)
-        case .artist:   return await found(.artist)
-        case .song:     return await found(.song)
-        case .genre:    return await genreItem(name)
-        default:
-            // Unspecified: the closest kind, most specific first.
+        case .playlist:
             if let match = await playlist() { return match }
+            return await soundalikePlaylist()
+        case .album:    return found(.album, in: await search())
+        case .artist:   return found(.artist, in: await search())
+        case .song:     return found(.song, in: await search())
+        case .genre:    return await genreItem(name, server: server)
+        default:
+            // Unspecified: the closest kind, most specific first. The server is
+            // asked for everything at once, as Siri doesn't wait long.
+            async let search = search()
+            if let match = await playlist() { return match }
+            let results = await search
             for kind in [INMediaItemType.album, .artist, .song] {
-                if let match = await found(kind) { return match }
+                if let match = found(kind, in: results) { return match }
             }
-            return await genreItem(name)
+            if let match = await genreItem(name, server: server) { return match }
+            return await soundalikePlaylist()
         }
     }
 
-    private static func genreItem(_ name: String) async -> Match? {
-        let genres = (try? await SubsonicClient.shared.getGenres()) ?? []
+    /// The one of `names` that's nearly what Siri heard ("newest" for "New
+    /// test playlist"): a letter or so different, ignoring spaces and words
+    /// like "playlist". Nil if none is close, or two are equally close.
+    nonisolated static func closest(to heard: String, in names: [String]) -> Int? {
+        func letters(_ text: String) -> [Character] {
+            let words = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+                .split { !$0.isLetter && !$0.isNumber }
+            return Array(words.filter { !["my", "the", "playlist"].contains($0) }.joined())
+        }
+        func distance(_ a: [Character], _ b: [Character]) -> Int {
+            var row = Array(0...b.count)
+            for (i, x) in a.enumerated() {
+                var diagonal = row[0]
+                row[0] = i + 1
+                for (j, y) in b.enumerated() {
+                    let next = min(row[j] + 1, row[j + 1] + 1, diagonal + (x == y ? 0 : 1))
+                    diagonal = row[j + 1]
+                    row[j + 1] = next
+                }
+            }
+            return row[b.count]
+        }
+        let wanted = letters(heard)
+        guard wanted.count >= 4 else { return nil }
+        let close = names.enumerated().compactMap { index, name -> (index: Int, distance: Int)? in
+            let candidate = letters(name)
+            let distance = distance(wanted, candidate)
+            return distance <= max(1, max(wanted.count, candidate.count) / 5) ? (index, distance) : nil
+        }
+        guard let best = close.map(\.distance).min() else { return nil }
+        let nearest = close.filter { $0.distance == best }
+        return nearest.count == 1 ? nearest[0].index : nil
+    }
+
+    private static func genreItem(_ name: String, server: Server) async -> Match? {
+        let genres = (try? await SubsonicClient.shared.getGenres(server: server)) ?? []
         return genres.first { $0.value.compare(name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
             .map { item("genre:\($0.value)", $0.value, .genre) }
     }
@@ -143,9 +225,18 @@ enum SiriMedia {
         var shuffled = shuffle
         switch kind {
         case "resume":
+            #if os(tvOS)
+            if !shuffle, (try? await IntentPlayback.loadQueueIfNeeded()) != nil {
+                player.play()
+                return true
+            }
+            // No queue to carry on with, or asked to shuffle: the library.
+            songs = (try? await client.getRandomSongs(size: 200)) ?? []
+            #else
             guard player.currentSong != nil else { return false }
             player.play()
             return true
+            #endif
         case "favourites":
             songs = (try? await client.getStarred().songs) ?? []
             shuffled = true
@@ -182,3 +273,24 @@ enum SiriMedia {
         return true
     }
 }
+
+#if DEBUG
+/// What Siri asked for and what was found, in Caches/siri-requests.log. Siri
+/// can only be tried on a real device, and an Apple TV's own log is hard to
+/// get at; this file can be copied off with `devicectl device copy from`.
+@MainActor
+enum SiriRequestLog {
+    /// Doesn't hold Siri up: the playlists' names are loaded afterwards.
+    static func add(_ entry: String) {
+        let time = Date.now.formatted(.iso8601)
+        Task {
+            await LibraryStore.shared.loadPlaylists()
+            let playlists = LibraryStore.shared.playlists.map(\.name).joined(separator: " | ")
+            let file = URL.cachesDirectory.appending(path: "siri-requests.log")
+            var log = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+            log += "\(time) \(entry)\nplaylists: \(playlists)\n\n"
+            try? String(log.suffix(50_000)).write(to: file, atomically: true, encoding: .utf8)
+        }
+    }
+}
+#endif

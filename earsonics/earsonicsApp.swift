@@ -10,8 +10,8 @@ import EarsonicsCore
 
 @main
 struct earsonicsApp: App {
-    /// Siri's "Play music in earsonics" (see Intents/TVSiri).
-    @UIApplicationDelegateAdaptor(TVSiriAppDelegate.self) private var appDelegate
+    /// Siri's music requests (see SharedApp/SiriMediaHandler).
+    @UIApplicationDelegateAdaptor(SiriAppDelegate.self) private var appDelegate
     @AppStorage(AppearanceChoice.key) private var appearance = AppearanceChoice.defaultValue
 
     var body: some Scene {
