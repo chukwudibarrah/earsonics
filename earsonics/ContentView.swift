@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import AppIntents
 import EarsonicsCore
 
 struct ContentView: View {
