@@ -1,8 +1,8 @@
 # Terms and Conditions
 
-Last updated: 15 July 2026
+Last updated: 22 December 2026
 
-These terms govern your use of earsonics (the "App"), a tvOS client for Subsonic-compatible music servers. By downloading, building, or using the App, you agree to these terms. If you don't agree, don't use the App.
+These terms govern your use of earsonics (the "App"), a client for Subsonic-compatible music servers on Apple TV, iPhone and iPad. They cover the App on all three. By downloading, building, or using the App, you agree to these terms. If you don't agree, don't use the App.
 
 ## 1. What the App is
 
