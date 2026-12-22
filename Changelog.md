@@ -3,7 +3,9 @@
 - **Widgets match the app.** The Home Screen widgets and the Control Center control use the app's Settings › Appearance: its theme (Dark, Light, or System to follow the phone), the midnight palette and your highlight colour. They used to follow the phone's light or dark mode, with a fixed orange.
 - **Siri on Apple TV.** Ask for any album, artist, song, playlist or genre on your server, as on iPhone and iPad ("Play Blue Lines by Massive Attack in earsonics"), or "Play my favourites in earsonics". "Play music in earsonics" plays your favourites too, or carries on with your queue if you have none. Playlists and genres are found even if Siri slightly mishears the name or spells it another way. earsonics appears in Settings › General › Use with Ask Siri.
 - **Siri on iPhone and iPad** also finds a playlist whose name it slightly misheard, plays an artist when that's all you name (it used to shuffle your whole library), and asks your server for less, so it answers sooner.
+- **The Apple TV Top Shelf shows your albums.** Added in 2.3, it stayed empty on a real Apple TV: the app saved the albums somewhere only the simulator allows.
 - **Handoff between iPhone and iPad.** What's playing shows in the app switcher of your other iPhone or iPad (signed in to the same Apple Account); open it there to carry on with the same queue, song and moment, on the same server.
+- **The privacy policy covers iPhone and iPad** as well as Apple TV: downloads, widgets, Handoff, Siri and CarPlay.
 - **Tests:** the widgets follow the app's theme (read from the screen), Siri's requests find the right music on the demo server, and Handoff picks the right queue, song, server and moment.
 
 ## 2.3: Top Shelf, widgets, Go to album & song radio

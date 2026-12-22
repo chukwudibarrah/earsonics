@@ -1,6 +1,7 @@
 // SharedApp/ShelfPublisher.swift
 import UIKit
 import CryptoKit
+import os
 import EarsonicsCore
 #if os(tvOS)
 import TVServices
@@ -81,6 +82,8 @@ final class ShelfPublisher {
         do {
             try ShelfStorage.save(snapshot)
         } catch {
+            Logger(subsystem: "com.wonderworks.earsonics", category: "Shelf")
+                .error("Couldn't save the Top Shelf and widget albums: \(error)")
             return
         }
         // Keeping the Now Playing widget's too.
