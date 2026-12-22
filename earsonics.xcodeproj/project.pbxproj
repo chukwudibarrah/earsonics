@@ -659,6 +659,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = F777FR4486;
+				EARSONICS_BUNDLE_SUFFIX_Debug = .dev;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TopShelf/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = earsonics;
@@ -669,7 +670,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 2.4;
-				PRODUCT_BUNDLE_IDENTIFIER = com.wonderworks.earsonics.TopShelf;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.wonderworks.earsonics$(EARSONICS_BUNDLE_SUFFIX_$(CONFIGURATION)).TopShelf";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
 				SDKROOT = appletvos;
@@ -691,6 +692,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = F777FR4486;
+				EARSONICS_BUNDLE_SUFFIX_Debug = .dev;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TopShelf/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = earsonics;
@@ -701,7 +703,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 2.4;
-				PRODUCT_BUNDLE_IDENTIFIER = com.wonderworks.earsonics.TopShelf;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.wonderworks.earsonics$(EARSONICS_BUNDLE_SUFFIX_$(CONFIGURATION)).TopShelf";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
 				SDKROOT = appletvos;
@@ -919,9 +921,12 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = F777FR4486;
+				EARSONICS_BUNDLE_SUFFIX_Debug = .dev;
+				EARSONICS_NAME_SUFFIX_Debug = " Dev";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = earsonics/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "earsonics$(EARSONICS_NAME_SUFFIX_$(CONFIGURATION))";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
 				INFOPLIST_KEY_UIBackgroundModes = audio;
@@ -932,7 +937,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 2.4;
-				PRODUCT_BUNDLE_IDENTIFIER = com.wonderworks.earsonics;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.wonderworks.earsonics$(EARSONICS_BUNDLE_SUFFIX_$(CONFIGURATION))";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				REGISTER_APP_GROUPS = YES;
@@ -956,9 +961,12 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = F777FR4486;
+				EARSONICS_BUNDLE_SUFFIX_Debug = .dev;
+				EARSONICS_NAME_SUFFIX_Debug = " Dev";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = earsonics/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "earsonics$(EARSONICS_NAME_SUFFIX_$(CONFIGURATION))";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
 				INFOPLIST_KEY_UIBackgroundModes = audio;
@@ -969,7 +977,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 2.4;
-				PRODUCT_BUNDLE_IDENTIFIER = com.wonderworks.earsonics;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.wonderworks.earsonics$(EARSONICS_BUNDLE_SUFFIX_$(CONFIGURATION))";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				REGISTER_APP_GROUPS = YES;
