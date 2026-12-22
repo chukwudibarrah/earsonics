@@ -179,6 +179,12 @@ public final class DownloadStore {
         failed = failed.filter { !$0.hasPrefix(serverID.uuidString) }
     }
 
+    /// Removes the downloads of every server but these.
+    func removeAll(exceptServers kept: Set<UUID>) {
+        let folders = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
+        for id in folders.compactMap(UUID.init(uuidString:)) where !kept.contains(id) { removeAll(serverID: id) }
+    }
+
     /// Restarts anything still wanted that isn't downloading (e.g. the app was
     /// closed mid-download, or a download failed and should be retried).
     public func resumePending(server: Server) async {

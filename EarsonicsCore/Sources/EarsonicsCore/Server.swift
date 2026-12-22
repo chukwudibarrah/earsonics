@@ -122,15 +122,22 @@ public final class ServerStore {
 
     /// Where the server list (minus passwords) is kept.
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let downloads: DownloadStore
+
+    /// The saved list was there and could be read, so a server that isn't in
+    /// `servers` really was removed.
+    @ObservationIgnored public private(set) var didLoadSavedServers = false
 
     public convenience init() {
         self.init(defaults: .standard, environment: ProcessInfo.processInfo.environment)
     }
 
-    /// `defaults` and `environment` are parameters so unit tests can use a
-    /// throwaway settings store and no launch environment.
-    public init(defaults: UserDefaults, environment env: [String: String] = [:]) {
+    /// `defaults`, `environment` and `downloads` are parameters so unit tests
+    /// can use a throwaway settings store and folder, and no launch
+    /// environment.
+    public init(defaults: UserDefaults, environment env: [String: String] = [:], downloads: DownloadStore = .shared) {
         self.defaults = defaults
+        self.downloads = downloads
         #if DEBUG
         // UI tests pass a server in the launch environment so they run against
         // a known library (the public Navidrome demo) without reading or
@@ -190,18 +197,23 @@ public final class ServerStore {
         for index in offsets.sorted(by: >) where servers.indices.contains(index) {
             servers.remove(at: index)
         }
-        removed.forEach {
-            KeychainHelper.delete(account: $0.id.uuidString)
-            LocalQueueStore.delete(serverID: $0.id)
-        }
+        removed.forEach { forget($0) }
         if activeServer == nil { activeServerID = servers.first?.id }
     }
 
     public func delete(_ server: Server) {
         servers.removeAll { $0.id == server.id }
+        forget(server)
+        if activeServer == nil { activeServerID = servers.first?.id }
+    }
+
+    /// Deletes what's kept for a server besides its place in the list. Its
+    /// downloads go too: they're filed under its id, so nothing could reach
+    /// them again, even if the same server were added back.
+    private func forget(_ server: Server) {
         KeychainHelper.delete(account: server.id.uuidString)
         LocalQueueStore.delete(serverID: server.id)
-        if activeServer == nil { activeServerID = servers.first?.id }
+        downloads.removeAll(serverID: server.id)
     }
 
     /// Persists passwords to the Keychain and a password-free copy of the
@@ -227,9 +239,18 @@ public final class ServerStore {
         }
     }
 
+    /// Deletes downloads left behind by servers removed before removing a
+    /// server deleted its downloads (up to 2.3). Does nothing unless the
+    /// saved list was read: an unreadable list looks like one with no servers.
+    public func removeDownloadsOfRemovedServers() {
+        guard didLoadSavedServers else { return }
+        downloads.removeAll(exceptServers: Set(servers.map(\.id)))
+    }
+
     private func load() {
         guard let data = defaults.data(forKey: key),
               let decoded = try? JSONDecoder().decode([Server].self, from: data) else { return }
+        didLoadSavedServers = true
 
         // Hydrate each password from the Keychain. If the stored blob still
         // carries a plaintext password (a pre-Keychain 1.05 install) and the

@@ -19,6 +19,8 @@ struct EarsonicsPhoneApp: App {
         NowPlayingPublisher.shared.start()
         WidgetThemePublisher.shared.start()
         HandoffPublisher.shared.start()
+        // Frees what servers removed in earlier versions left behind.
+        Task { AppState.shared.serverStore.removeDownloadsOfRemovedServers() }
     }
 
     var body: some Scene {

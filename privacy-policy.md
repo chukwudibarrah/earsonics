@@ -42,7 +42,7 @@ Caches are kept in the system's cache storage, which the system may clear when s
 
 **Top Shelf and widgets.** So the Apple TV Home Screen, and the widgets and controls on iPhone and iPad, can show your music, earsonics saves a short list of your recently played, newly added and favourite albums, with their covers. On iPhone and iPad it also saves the song that's playing and your theme. Only earsonics and its own Top Shelf, widgets and controls can read these. They never contain your password.
 
-**Removing it.** Removing a server deletes its password and its saved queue. On iPhone and iPad it doesn't delete music you downloaded from that server, so remove those downloads first. Deleting the app deletes its settings, caches and downloads. The system may keep a Keychain password after an app is deleted, so remove your servers in earsonics before you delete it if you want to be sure their passwords are gone.
+**Removing it.** Removing a server deletes its password, its saved queue and, on iPhone and iPad, the music you downloaded from it. Deleting the app deletes its settings, caches and downloads. The system may keep a Keychain password after an app is deleted, so remove your servers in earsonics before you delete it if you want to be sure their passwords are gone.
 
 On iPhone and iPad, your own device backups (iCloud or a computer) can include the app's settings, such as your server's address and username, but not passwords in a form another device can use.
 

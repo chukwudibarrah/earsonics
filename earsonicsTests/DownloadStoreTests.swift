@@ -111,6 +111,66 @@ struct DownloadStoreTests {
         #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent(server.id.uuidString).path))
     }
 
+    /// A settings store with `servers` saved in it, or nothing.
+    private func makeDefaults(_ servers: [Server]?) throws -> UserDefaults {
+        let name = "downloads-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        if let servers { defaults.set(try JSONEncoder().encode(servers), forKey: ServerStore.serversKey) }
+        return defaults
+    }
+
+    private func folderExists(_ id: UUID) -> Bool {
+        FileManager.default.fileExists(atPath: root.appendingPathComponent(id.uuidString).path)
+    }
+
+    @Test func deletingAServerDeletesOnlyItsDownloads() throws {
+        let other = Server(name: "Other", url: "https://other.example.com", username: "u", password: "p")
+        defer {
+            try? FileManager.default.removeItem(at: root)
+            for id in [server.id, other.id] { KeychainHelper.delete(account: id.uuidString) }
+        }
+        let store = makeStore()
+        store.download(makeSongs("a"), server: server)
+        try arrive("a", in: store)
+        store.download(makeSongs("b"), server: other)
+        let servers = ServerStore(defaults: try makeDefaults([server, other]), downloads: store)
+
+        servers.delete(server)
+        #expect(servers.servers.map(\.id) == [other.id])
+        #expect(store.index(for: server.id).entries.isEmpty)
+        #expect(!folderExists(server.id), "the deleted server's music is still on the device")
+        #expect(store.index(for: other.id).entries.count == 1)
+        #expect(folderExists(other.id))
+    }
+
+    @Test func downloadsLeftByRemovedServersAreCleared() throws {
+        let removed = UUID()
+        defer {
+            try? FileManager.default.removeItem(at: root)
+            KeychainHelper.delete(account: server.id.uuidString)
+        }
+        let store = makeStore()
+        store.download(makeSongs("a"), server: server)
+        store.download(makeSongs("b"), server: Server(id: removed, name: "Gone", url: "https://gone.example.com",
+                                                      username: "u", password: "p"))
+        ServerStore(defaults: try makeDefaults([server]), downloads: store).removeDownloadsOfRemovedServers()
+        #expect(folderExists(server.id))
+        #expect(!folderExists(removed))
+    }
+
+    /// A list that's missing or damaged says nothing about which servers
+    /// were removed: the music stays.
+    @Test func downloadsStayWhenTheServerListCannotBeRead() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = makeStore()
+        store.download(makeSongs("a"), server: server)
+        ServerStore(defaults: try makeDefaults(nil), downloads: store).removeDownloadsOfRemovedServers()
+        let damaged = try makeDefaults(nil)
+        damaged.set(Data("not a list".utf8), forKey: ServerStore.serversKey)
+        ServerStore(defaults: damaged, downloads: store).removeDownloadsOfRemovedServers()
+        #expect(folderExists(server.id))
+    }
+
     @Test func jobsSurviveTheTaskDescriptionRoundTrip() throws {
         let job = DownloadJob(serverID: server.id, songID: "a/b c", fileName: "x.mp3")
         #expect(DownloadJob(job.encoded) == job)
