@@ -180,6 +180,12 @@ struct ContentView: View {
             guard id != nil else { return }
             withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { showNowPlaying = true }
         }
+        // Siri can name this server's playlists ("Play Road Trip in
+        // earsonics"); without them it takes the nearest phrase it knows.
+        .task(id: appState.activeServerID) {
+            await LibraryStore.shared.loadPlaylists()
+            TVShortcuts.updateAppShortcutParameters()
+        }
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: showNowPlaying)
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: player.currentSong != nil)
         .animation(.easeInOut(duration: 0.25), value: messages.banner)
