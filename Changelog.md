@@ -1,3 +1,11 @@
+## 2.5: Siri AI on iPhone and iPad
+
+- **Ask Siri AI for your music** on iPhone and iPad with iOS 27: "Play Blue Lines by Massive Attack in earsonics", "some reggae", "my road trip playlist", "something by Masego". It can shuffle, repeat, play next or add to the queue. Uses Apple's audio schemas; other devices, Apple TV included, keep asking the way they did.
+- **Songs with "favourite" in the title** can be asked for by name. "Play Favorite Crime" used to play your favourites. On every device.
+- **Common titles find the right artist.** "Intro by J. Cole" looks through more of the songs called Intro.
+- **A genre's exact name plays the genre** rather than an album with the word in its title.
+- **Tests:** how phrases are read, what they find on the demo server, and, with Apple's App Intents testing framework, Siri AI's search and play running in the iPhone app.
+
 ## 2.4: Widgets in the app's colours, Siri on Apple TV & Handoff
 
 - **Widgets match the app.** The Home Screen widgets and the Control Center control use the app's Settings › Appearance: its theme (Dark, Light, or System to follow the phone), the midnight palette and your highlight colour. They used to follow the phone's light or dark mode, with a fixed orange.

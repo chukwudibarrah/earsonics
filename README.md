@@ -25,7 +25,7 @@
 - A play queue that's saved and restored, and synced through your server so you can carry on in other Subsonic apps
 - Autoplay when an album, playlist or mix ends — similar songs, the same artist, similar artists, same genre or random (or stop), set separately for albums and for playlists/mixes
 - Scrobbling with the usual rules (half the track or four minutes), and the Siri Remote's play/pause button from anywhere
-- Siri on Apple TV, iPhone and iPad: "Play Blue Lines by Massive Attack in earsonics", a playlist by name, or "Play my favourites in earsonics"
+- Siri on Apple TV, iPhone and iPad (Siri AI too, on iPhone and iPad with iOS 27): "Play Blue Lines by Massive Attack in earsonics", a playlist by name, or "Play my favourites in earsonics"
 - Handoff between iPhone and iPad, and Home Screen widgets in the app's colours
 - Star/unstar and playlist management synced back to your server
 - Selectable stream quality — original (lossless) or server-transcoded MP3 at 320/192 kbps

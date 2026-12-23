@@ -61,6 +61,76 @@ enum SiriMedia {
         let artist: String?
     }
 
+    /// Finds what a whole phrase asks for: Siri AI sends "Blue Lines by
+    /// Massive Attack" or "my road trip playlist" as it was said.
+    ///
+    /// Words like "by" and "album" can be part of a name too ("Stand by Me",
+    /// "Song 2"), so something with exactly the phrase as its name wins.
+    static func find(phrase: String, server: Server? = nil) async -> Match? {
+        let (whole, request) = parse(phrase)
+        async let asSaid = find(name: whole, type: .unknown, artist: nil, genres: [], reference: .unknown, server: server)
+        guard request.name != whole || request.artist != nil else { return await asSaid }
+        async let asAsked = find(name: request.name, type: request.type, artist: request.artist, genres: [],
+                                 reference: .unknown, server: server)
+        let named = await asSaid
+        if let named, !named.id.contains(":") || letters(named.title) == letters(whole) { return named }
+        return await asAsked ?? named
+    }
+
+    /// What a phrase names, with the words around it taken off.
+    nonisolated struct Request: Equatable {
+        var name: String
+        var type = INMediaItemType.unknown
+        var artist: String?
+    }
+
+    /// The phrase without the app's name, and what it asks for.
+    nonisolated static func parse(_ phrase: String) -> (whole: String, request: Request) {
+        let whole = phrase.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacing(/(?i)\s+(?:in|on|from|with|using)\s+earsonics(?:\s+dev)?$/, with: "")
+        var request = Request(name: whole)
+        // The last "by": "Stand by Me by Ben E. King".
+        if let match = whole.wholeMatch(of: /(?i)(.+)\s+by\s+(.+)/) {
+            request.name = String(match.1)
+            request.artist = String(match.2)
+            if request.name.wholeMatch(of: /(?i)(?:some |any )?(?:music|songs?|tracks?|albums?|something|anything)/) != nil {
+                request.name = ""   // anything by them
+                return (whole, request)
+            }
+        }
+        func type(_ word: Substring) -> INMediaItemType {
+            switch word.lowercased() {
+            case "album": .album
+            case "song", "track": .song
+            case "artist", "band": .artist
+            case "playlist": .playlist
+            default: .genre
+            }
+        }
+        if let match = request.name.wholeMatch(of: /(?i)(?:the |my )?(album|song|track|artist|band|playlist|genre)\s+(?:called |named )?(.+)/) {
+            request.type = type(match.1)
+            request.name = String(match.2)
+        } else if let match = request.name.wholeMatch(of: /(?i)(?:the |my )?(.+?)\s+(album|song|track|playlist|genre)/) {
+            request.type = type(match.2)
+            request.name = String(match.1)
+        } else if let match = request.name.wholeMatch(of: /(?i)some\s+(.+?)(?:\s+(?:music|songs))?/) {
+            request.name = String(match.1)   // "some reggae"
+        } else if let match = request.name.wholeMatch(of: /(?i)(.+?)\s+(?:music|songs)/) {
+            request.name = String(match.1)   // "reggae music", "J. Cole songs"
+        }
+        return (whole, request)
+    }
+
+    /// Whether a request is only for one of `kinds` ("my liked songs"), not
+    /// for something with such a word in its name ("Favorite Crime").
+    nonisolated static func asks(_ name: String, for kinds: Set<String>) -> Bool {
+        let around: Set<String> = ["my", "the", "all", "some", "song", "songs", "music", "track", "tracks", "playlist",
+                                   "i", "ve", "have"]
+        let telling = name.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
+            .filter { !around.contains($0) }
+        return !telling.isEmpty && telling.allSatisfy(kinds.contains)
+    }
+
     static func find(name rawName: String?, type: INMediaItemType, artist: String?, genres: [String],
                      reference: INMediaReference, resume: Bool = false, shuffled: Bool = false,
                      server: Server? = nil) async -> Match? {
@@ -96,11 +166,11 @@ enum SiriMedia {
             return item("library", "Your music", .music)
             #endif
         }
-        if ["favourite", "favorite", "liked", "starred", "loved"].contains(where: lowered.contains) {
+        if asks(name, for: ["favourite", "favourites", "favorite", "favorites", "liked", "starred", "loved"]) {
             return item("favourites", "Favourites", .playlist)
         }
         #if os(iOS)
-        if ["download", "offline"].contains(where: lowered.contains) {
+        if asks(name, for: ["download", "downloads", "downloaded", "offline"]) {
             return item("downloads", "Downloads", .playlist)
         }
         #endif
@@ -125,7 +195,10 @@ enum SiriMedia {
                 .map { item("playlist:\(playlists[$0].id)", playlists[$0].name, .playlist) }
         }
         func search() async -> SearchResult? {
-            try? await client.search(query: wantedName, artistCount: 5, albumCount: 5, songCount: 10, server: server)
+            // Many share a title ("Intro"): look further when the artist decides.
+            let more = !(artist ?? "").isEmpty
+            return try? await client.search(query: wantedName, artistCount: 5, albumCount: more ? 20 : 5,
+                                            songCount: more ? 50 : 10, server: server)
         }
         /// The result with just that name, or else (unless `exactly`) the
         /// server's first.
@@ -166,22 +239,26 @@ enum SiriMedia {
             // The server is asked for everything at once, as Siri doesn't
             // wait long.
             async let search = search()
+            async let genre = genreItem(wantedName, server: server)
             let playlist = await playlist()
             let results = await search
             // Something with just that name comes first: a server also finds an
             // artist's albums by the artist's name, so "J. Cole" would play
             // one of them.
             if let playlist, letters(playlist.title) == letters(name) { return playlist }
-            let named: [INMediaItemType] = (artist ?? "").isEmpty ? [.artist, .album, .song] : [.album, .song]
-            for kind in named {
+            let hasArtist = !(artist ?? "").isEmpty
+            for kind in hasArtist ? [INMediaItemType.album] : [.artist, .album] {
                 if let match = found(kind, in: results, exactly: true) { return match }
             }
+            // "Soul" is more likely the genre than a song called that.
+            if !hasArtist, let match = await genre, letters(match.title) == letters(name) { return match }
+            if let match = found(.song, in: results, exactly: true) { return match }
             // Then the closest kind, most specific first.
             if let playlist { return playlist }
             for kind in [INMediaItemType.album, .artist, .song] {
                 if let match = found(kind, in: results) { return match }
             }
-            if let match = await genreItem(name, server: server) { return match }
+            if let match = await genre { return match }
             return await soundalikePlaylist()
         }
     }
@@ -244,65 +321,104 @@ enum SiriMedia {
         Match(id: id, title: title, type: type, artist: artist)
     }
 
+    /// What `identifier` names, looked up again (Siri keeps only the
+    /// identifier). Nil if the active server doesn't have it.
+    static func item(for identifier: String) async -> Match? {
+        guard let server = AppState.shared.serverStore.activeServer else { return nil }
+        let client = SubsonicClient.shared
+        let (kind, id) = split(identifier)
+        switch kind {
+        case "resume":     return item(identifier, "earsonics", .music)
+        case "favourites": return item(identifier, "Favourites", .playlist)
+        case "downloads":  return item(identifier, "Downloads", .playlist)
+        case "library":    return item(identifier, "Your music", .music)
+        case "genre":      return item(identifier, id, .genre)
+        case "album":
+            return (try? await client.getAlbum(id: id, server: server)).map { item(identifier, $0.name, .album, artist: $0.artist) }
+        case "artist":
+            return (try? await client.getArtist(id: id, server: server)).map { item(identifier, $0.name, .artist) }
+        case "song":
+            return (try? await client.getSong(id: id, server: server)).map { item(identifier, $0.title, .song, artist: $0.artist) }
+        case "playlist":
+            return (try? await client.getPlaylists(server: server))?.first { $0.id == id }.map { item(identifier, $0.name, .playlist) }
+        default:
+            return nil
+        }
+    }
+
+    private static func split(_ identifier: String) -> (kind: String, id: String) {
+        let parts = identifier.split(separator: ":", maxSplits: 1).map(String.init)
+        return (parts.first ?? "", parts.count > 1 ? parts[1] : "")
+    }
+
+    /// The songs `identifier` names, and how they're played.
+    private static func songs(for identifier: String) async -> (songs: [Song], context: PlayContext, shuffled: Bool) {
+        guard let server = AppState.shared.serverStore.activeServer else { return ([], .mix, false) }
+        let client = SubsonicClient.shared
+        let (kind, id) = split(identifier)
+        switch kind {
+        case "favourites":
+            return ((try? await client.getStarred().songs) ?? [], .mix, true)
+        case "downloads":
+            return (DownloadStore.shared.downloadedSongs(serverID: server.id), .mix, true)
+        case "library", "resume":
+            return ((try? await client.getRandomSongs(size: 200)) ?? [], .mix, false)
+        case "album":
+            return ((try? await client.getAlbum(id: id).songs) ?? [], .album(id: id), false)
+        case "playlist":
+            return ((try? await client.getPlaylist(id: id).songs) ?? [], .playlist(id: id), false)
+        case "song":
+            // The song, then similar music (a mix carries on).
+            return ((try? await client.getSong(id: id)).map { [$0] } ?? [], .mix, false)
+        case "genre":
+            return ((try? await client.getRandomSongs(size: 200, genre: id)) ?? [], .genre(name: id), false)
+        case "artist":
+            let albums = ((try? await client.getArtistAlbums(artistId: id)) ?? []).sorted { ($0.year ?? 0) < ($1.year ?? 0) }
+            var songs: [Song] = []
+            for album in albums.prefix(10) {
+                songs += (try? await client.getAlbum(id: album.id).songs) ?? []
+            }
+            return (songs, .artist(id: id), false)
+        default:
+            return ([], .mix, false)
+        }
+    }
+
     /// Plays what `identifier` names. False if there was nothing to play.
     static func play(_ identifier: String, shuffle: Bool) async -> Bool {
-        let appState = AppState.shared
-        guard let server = appState.serverStore.activeServer else { return false }
-        let client = SubsonicClient.shared
         let player = AudioPlayerService.shared
-        let parts = identifier.split(separator: ":", maxSplits: 1).map(String.init)
-        let kind = parts[0], id = parts.count > 1 ? parts[1] : ""
-
-        var songs: [Song] = []
-        var context = PlayContext.mix
-        var shuffled = shuffle
-        switch kind {
-        case "resume":
+        guard AppState.shared.serverStore.activeServer != nil else { return false }
+        if identifier == "resume" {
             #if os(tvOS)
+            // With no queue to carry on with, or asked to shuffle: the library.
             if !shuffle, (try? await IntentPlayback.loadQueueIfNeeded()) != nil {
                 player.play()
                 return true
             }
-            // No queue to carry on with, or asked to shuffle: the library.
-            songs = (try? await client.getRandomSongs(size: 200)) ?? []
             #else
             guard player.currentSong != nil else { return false }
             player.play()
             return true
             #endif
-        case "favourites":
-            songs = (try? await client.getStarred().songs) ?? []
-            shuffled = true
-        case "downloads":
-            songs = DownloadStore.shared.downloadedSongs(serverID: server.id)
-            shuffled = true
-        case "library":
-            songs = (try? await client.getRandomSongs(size: 200)) ?? []
-        case "album":
-            songs = (try? await client.getAlbum(id: id).songs) ?? []
-            context = .album(id: id)
-        case "playlist":
-            songs = (try? await client.getPlaylist(id: id).songs) ?? []
-            context = .playlist(id: id)
-        case "song":
-            // The song, then similar music (a mix carries on).
-            songs = (try? await client.getSong(id: id)).map { [$0] } ?? []
-        case "genre":
-            songs = (try? await client.getRandomSongs(size: 200, genre: id)) ?? []
-            context = .genre(name: id)
-        case "artist":
-            let albums = ((try? await client.getArtistAlbums(artistId: id)) ?? []).sorted { ($0.year ?? 0) < ($1.year ?? 0) }
-            for album in albums.prefix(10) {
-                songs += (try? await client.getAlbum(id: album.id).songs) ?? []
-            }
-            context = .artist(id: id)
-        default:
-            return false
         }
+        let (songs, context, alwaysShuffled) = await songs(for: identifier)
         guard !songs.isEmpty else { return false }
+        let shuffled = shuffle || alwaysShuffled
         player.load(songs: songs, startIndex: shuffled ? Int.random(in: songs.indices) : 0, shuffle: shuffled,
                     context: context)
         PlaySource.shared.record(nil)
+        return true
+    }
+
+    /// Adds what `identifier` names to the queue: after the current song, or
+    /// at the end. Plays it if there's no queue. False if there was nothing.
+    static func queue(_ identifier: String, next: Bool, shuffle: Bool) async -> Bool {
+        let player = AudioPlayerService.shared
+        guard player.currentSong != nil else { return await play(identifier, shuffle: shuffle) }
+        let found = await songs(for: identifier)
+        guard !found.songs.isEmpty else { return false }
+        let songs = shuffle || found.shuffled ? found.songs.shuffled() : found.songs
+        if next { player.addToQueueNext(songs) } else { player.addToQueue(songs) }
         return true
     }
 }
