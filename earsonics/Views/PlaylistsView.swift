@@ -50,13 +50,7 @@ struct PlaylistsView: View {
                                 .contextMenu {
                                     Button(role: .destructive) {
                                         Task {
-                                            do {
-                                                try await SubsonicClient.shared.deletePlaylist(id: playlist.id)
-                                                Messages.shared.show("Deleted “\(playlist.name)”")
-                                            } catch {
-                                                Messages.shared.showFailure("delete “\(playlist.name)”", error)
-                                            }
-                                            await loadPlaylists()
+                                            await LibraryStore.shared.deletePlaylist(playlist)
                                         }
                                     } label: { Label("Delete Playlist", systemImage: "trash") }
                                 }
@@ -249,12 +243,7 @@ struct PlaylistDetailView: View {
                                 showTrackNumber: false
                             ) {
                                 Task {
-                                    do {
-                                        try await SubsonicClient.shared.updatePlaylist(
-                                            id: playlist.id, indexesToRemove: [idx])
-                                    } catch {
-                                        Messages.shared.showFailure("remove “\(song.title)”", error)
-                                    }
+                                    await LibraryStore.shared.removeSong(song, at: idx, from: loadedPlaylist ?? playlist)
                                     await reload()
                                 }
                             }
@@ -278,13 +267,9 @@ struct PlaylistDetailView: View {
             TextField("Name", text: $editName)
             Button("Save") {
                 Task {
-                    do {
-                        try await SubsonicClient.shared.updatePlaylist(id: playlist.id, name: editName)
-                        await LibraryStore.shared.loadPlaylists(force: true)
-                    } catch {
-                        Messages.shared.showFailure("rename the playlist", error)
+                    if let name = await LibraryStore.shared.renamePlaylist(loadedPlaylist ?? playlist, to: editName) {
+                        loadedPlaylist?.name = name
                     }
-                    await reload()
                 }
             }
             Button("Cancel", role: .cancel) {}

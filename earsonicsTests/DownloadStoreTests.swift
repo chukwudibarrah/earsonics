@@ -101,6 +101,42 @@ struct DownloadStoreTests {
         #expect(reopened.downloadedSongs(serverID: server.id).map(\.id) == ["a"])
     }
 
+    private func playlist(_ songs: [Song]) -> DownloadedCollection {
+        DownloadedCollection(kind: .playlist, id: "p", name: "Old", artist: nil, coverArt: nil, songIDs: songs.map(\.id))
+    }
+
+    @Test func aDownloadedPlaylistFollowsItsNewName() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = makeStore()
+        let saved = playlist(makeSongs("a"))
+        store.rename(saved, to: "New", serverID: server.id)
+        #expect(store.index(for: server.id).collections.isEmpty, "not downloaded: nothing to rename")
+        store.download(makeSongs("a"), as: saved, server: server)
+        store.rename(saved, to: "New", serverID: server.id)
+        #expect(makeStore().collection(.playlist, id: "p", serverID: server.id)?.name == "New", "the name wasn't saved")
+    }
+
+    @Test func aSongTakenOutOfAPlaylistIsDeletedUnlessNeeded() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = makeStore()
+        let saved = playlist(makeSongs("a", "b", "a", "c"))
+        store.download(makeSongs("a", "b", "a", "c"), as: saved, server: server)
+        store.download(makeSongs("c"), as: album("1", makeSongs("c")), server: server)
+        for id in ["a", "b", "c"] { try arrive(id, in: store) }
+
+        // One copy of a: the other still needs the file.
+        store.keepOnly(["a", "b", "c"], in: saved, serverID: server.id)
+        #expect(store.collection(.playlist, id: "p", serverID: server.id)?.songIDs == ["a", "b", "c"])
+        #expect(store.localFile(songId: "a", serverID: server.id) != nil)
+
+        // b goes; c stays for the album; "new" was added since and isn't downloaded.
+        store.keepOnly(["a", "new"], in: saved, serverID: server.id)
+        #expect(store.collection(.playlist, id: "p", serverID: server.id)?.songIDs == ["a"])
+        #expect(store.index(for: server.id).entries["b"] == nil)
+        #expect(store.localFile(songId: "c", serverID: server.id) != nil, "the album still needs it")
+        #expect(store.index(for: server.id).entries["c"]?.owners == ["album:1"])
+    }
+
     @Test func removingEverythingClearsTheServersFolder() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let store = makeStore()

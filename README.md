@@ -27,7 +27,8 @@
 - Scrobbling with the usual rules (half the track or four minutes), and the Siri Remote's play/pause button from anywhere
 - Siri on Apple TV, iPhone and iPad (Siri AI too, on iPhone and iPad with iOS 27): "Play Blue Lines by Massive Attack in earsonics", a playlist by name, or "Play my favourites in earsonics"
 - Handoff between iPhone and iPad, and Home Screen widgets in the app's colours
-- Star/unstar and playlist management synced back to your server
+- Edit the queue: play next, move and remove songs (on Apple TV, hold Select on a song)
+- Star/unstar and playlist management (create, rename, delete, add and remove songs) synced back to your server
 - Selectable stream quality — original (lossless) or server-transcoded MP3 at 320/192 kbps
 - On-device caching of played songs and cover art, with a configurable size cap and one-tap clearing
 - Multiple servers, switchable from Settings; credentials are stored in the Keychain, never in plain text

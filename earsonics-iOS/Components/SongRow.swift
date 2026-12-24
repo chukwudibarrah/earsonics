@@ -17,6 +17,8 @@ struct SongRow: View {
     /// Queues at most this many songs from this one (the whole library's
     /// list; see `LibrarySongs.queue`). Nil queues all of `songs`.
     var queueLimit: Int? = nil
+    /// Takes the song out of the list it's in (playlists).
+    var onRemove: (() -> Void)? = nil
     private let player = AudioPlayerService.shared
 
     private var isCurrent: Bool { player.currentSong?.id == song.id }
@@ -63,7 +65,7 @@ struct SongRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .contextMenu { SongMenu(song: song) }
+        .contextMenu { SongMenu(song: song, onRemove: onRemove) }
         .accessibilityLabel("\(song.title), \(song.artist ?? ""), \(song.durationFormatted)")
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
     }
@@ -72,6 +74,7 @@ struct SongRow: View {
 /// Long-press actions for a song.
 struct SongMenu: View {
     let song: Song
+    var onRemove: (() -> Void)? = nil
     private let player = AudioPlayerService.shared
     private var isStarred: Bool { LibraryStore.shared.isStarred(.song, id: song.id, fetched: song.starred) }
 
@@ -94,6 +97,10 @@ struct SongMenu: View {
             NavigationLink(value: Route.artistID(id: artistId, name: song.artist ?? "")) {
                 Label("Go to Artist", systemImage: "music.mic")
             }
+        }
+        if let onRemove {
+            Divider()
+            Button("Remove from Playlist", systemImage: "minus.circle", role: .destructive, action: onRemove)
         }
     }
 }

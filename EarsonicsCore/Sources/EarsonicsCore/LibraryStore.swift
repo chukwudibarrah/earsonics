@@ -65,6 +65,84 @@ public final class LibraryStore {
         if playlistLoad == task { playlistLoad = nil }
     }
 
+    // Changing playlists. Each says what went wrong if the server refuses
+    // (someone else's playlist, or a smart one), and returns whether it worked.
+    // A downloaded copy follows the change. What's on screen changes as soon as
+    // the server agrees; reloading the list can take many seconds, so that
+    // happens behind it.
+
+    /// Returns the new name, or nil if it wasn't renamed.
+    @discardableResult
+    public func renamePlaylist(_ playlist: Playlist, to newName: String) async -> String? {
+        let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name != playlist.name else { return nil }
+        let server = SubsonicClient.shared.server
+        do {
+            try await SubsonicClient.shared.updatePlaylist(id: playlist.id, name: name, server: server)
+        } catch {
+            Messages.shared.showFailure("rename “\(playlist.name)”", error)
+            return nil
+        }
+        if let (saved, serverID) = download(of: playlist, on: server) {
+            DownloadStore.shared.rename(saved, to: name, serverID: serverID)
+        }
+        if let index = playlists.firstIndex(where: { $0.id == playlist.id }) { playlists[index].name = name }
+        Messages.shared.showConfirmation("Renamed to “\(name)”")
+        Task { await loadPlaylists(force: true) }
+        return name
+    }
+
+    @discardableResult
+    public func deletePlaylist(_ playlist: Playlist) async -> Bool {
+        let server = SubsonicClient.shared.server
+        do {
+            try await SubsonicClient.shared.deletePlaylist(id: playlist.id, server: server)
+        } catch {
+            Messages.shared.showFailure("delete “\(playlist.name)”", error)
+            await loadPlaylists(force: true)
+            return false
+        }
+        if let (saved, serverID) = download(of: playlist, on: server) {
+            DownloadStore.shared.remove(saved, serverID: serverID)
+        }
+        playlists.removeAll { $0.id == playlist.id }
+        Messages.shared.show("Deleted “\(playlist.name)”")
+        Task { await loadPlaylists(force: true) }
+        return true
+    }
+
+    /// Takes the song at `index` out of a playlist. The server goes by
+    /// position, so the position is checked first: the playlist may have
+    /// changed elsewhere since this screen loaded it.
+    @discardableResult
+    public func removeSong(_ song: Song, at index: Int, from playlist: Playlist) async -> Bool {
+        let server = SubsonicClient.shared.server
+        do {
+            var songs = try await SubsonicClient.shared.getPlaylist(id: playlist.id, server: server).songs ?? []
+            guard songs.indices.contains(index), songs[index].id == song.id else {
+                Messages.shared.show("“\(playlist.name)” has changed on your server. Please try again.")
+                return false
+            }
+            try await SubsonicClient.shared.updatePlaylist(id: playlist.id, indexesToRemove: [index], server: server)
+            songs.remove(at: index)
+            if let (saved, serverID) = download(of: playlist, on: server) {
+                DownloadStore.shared.keepOnly(songs.map(\.id), in: saved, serverID: serverID)
+            }
+        } catch {
+            Messages.shared.showFailure("remove “\(song.title)”", error)
+            return false
+        }
+        Messages.shared.showConfirmation("Removed from “\(playlist.name)”")
+        Task { await loadPlaylists(force: true) }   // song counts changed
+        return true
+    }
+
+    private func download(of playlist: Playlist, on server: Server?) -> (DownloadedCollection, UUID)? {
+        guard let server,
+              let saved = DownloadStore.shared.collection(.playlist, id: playlist.id, serverID: server.id) else { return nil }
+        return (saved, server.id)
+    }
+
     /// Forgets everything: the active server changed.
     public func reset() {
         playlistLoad?.cancel()

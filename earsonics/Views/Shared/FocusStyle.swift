@@ -11,10 +11,11 @@ extension Color {
 
 /// A button style with no system focus decoration and no magnification —
 /// used everywhere the view draws its own focus treatment (accent ring).
+/// No dimming while pressed either: after holding Select for an item's menu,
+/// tvOS can go on saying it's pressed, which left it dimmed.
 struct CardlessButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .opacity(configuration.isPressed ? 0.8 : 1.0)
     }
 }
 

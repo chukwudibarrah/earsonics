@@ -174,7 +174,12 @@ struct ArtistDetailView: View {
     /// The artist's most popular songs, from the server (Last.fm data; not
     /// every server has it).
     @State private var topSongs: [Song] = []
-    
+    /// Loaded, but not shown yet: see `showTopSongs`.
+    @State private var waitingTopSongs: [Song] = []
+
+    private enum Field: Hashable { case play, shuffle, star, album(String) }
+    @FocusState private var focus: Field?
+
     init(artist: Artist) {
         self.artist = artist
     }
@@ -223,6 +228,7 @@ struct ArtistDetailView: View {
                                     }
                                 }
                                 .disabled(isFetchingTracks)
+                                .focused($focus, equals: .play)
                                 
                                 Button {
                                     playOrShuffleArtistDiscography(shuffle: true)
@@ -234,8 +240,10 @@ struct ArtistDetailView: View {
                                     }
                                 }
                                 .disabled(isFetchingTracks)
-                                
+                                .focused($focus, equals: .shuffle)
+
                                 StarButton(kind: .artist, id: artist.id, fetched: artist.starred)
+                                    .focused($focus, equals: .star)
                             }
                             .buttonStyle(AccentPillButtonStyle())
                         }
@@ -275,6 +283,7 @@ struct ArtistDetailView: View {
                                     AlbumCard(album: album)
                                 }
                                 .buttonStyle(CardlessButtonStyle())
+                                .focused($focus, equals: .album(album.id))
                             }
                         }
                     }
@@ -295,9 +304,14 @@ struct ArtistDetailView: View {
                 }
                 isLoading = false
                 // Optional: shown if the server has them.
-                topSongs = Array(((try? await SubsonicClient.shared.getTopSongs(artist: artist.name, count: 5)) ?? []).prefix(5))
+                waitingTopSongs = Array(((try? await SubsonicClient.shared.getTopSongs(artist: artist.name, count: 5)) ?? []).prefix(5))
+                showTopSongs()
             }
         }
+        // Otherwise it starts on whichever album is nearest the row that
+        // opened the page.
+        .defaultFocus($focus, .play)
+        .onChange(of: focus) { showTopSongs() }
         .alert("Connection issue", isPresented: $fetchErrorOccurred) {
             Button("OK", role: .cancel) { }
         } message: {
@@ -305,6 +319,20 @@ struct ArtistDetailView: View {
         }
     }
     
+    /// The songs go in above the albums and push them down, off screen, where
+    /// the grid drops them: a focused album took the focus with it, and the
+    /// remote then did nothing. So they wait until focus is on the buttons.
+    private func showTopSongs() {
+        guard !waitingTopSongs.isEmpty else { return }
+        switch focus {
+        case .play, .shuffle, .star:
+            topSongs = waitingTopSongs
+            waitingTopSongs = []
+        case .album, nil:
+            break
+        }
+    }
+
     // MARK: - Lazy-fetch discography then play/shuffle
     private func playOrShuffleArtistDiscography(shuffle: Bool) {
         guard !albums.isEmpty else { return }
