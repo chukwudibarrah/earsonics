@@ -60,6 +60,33 @@ struct UpNextEditingTests {
         #expect(q.upNextOffsets.isEmpty)
     }
 
+    /// Moving one song a step at a time, as Move does on Apple TV.
+    @Test func steppingASongThroughUpNext() throws {
+        var q = queue()
+        let e = q.entries[4].id
+        #expect(q.moveUpNext(entryID: e, by: -1) == -1)
+        #expect(ids(q) == ["a", "b", "c", "e", "d", "f"])
+        #expect(q.moveUpNext(entryID: e, by: -1) == 0, "it can't go above the song that's playing")
+        #expect(q.moveUpNext(entryID: e, by: 9) == 2, "it stops at the end")
+        #expect(ids(q) == ["a", "b", "c", "d", "f", "e"])
+        #expect(q.moveUpNext(entryID: e, by: 1) == 0)
+        #expect(q.moveUpNext(entryID: e, by: -1) == -1, "putting it back")
+        #expect(ids(q) == ["a", "b", "c", "d", "e", "f"])
+        #expect(q.currentSong?.id == "c")
+    }
+
+    @Test func onlyUpNextCanBeStepped() {
+        var q = queue()
+        #expect(q.moveUpNext(entryID: q.entries[0].id, by: 1) == 0, "already played")
+        #expect(q.moveUpNext(entryID: q.entries[2].id, by: 1) == 0, "playing")
+        #expect(q.moveUpNext(entryID: UUID(), by: 1) == 0, "gone from the queue")
+        // The queue moved on while the song was being moved.
+        let d = q.entries[3].id
+        _ = q.moveToNext()
+        #expect(q.moveUpNext(entryID: d, by: 1) == 0)
+        #expect(ids(q) == ["a", "b", "c", "d", "e", "f"])
+    }
+
     @Test func lastSongPlayingHasAnEmptyUpNext() {
         var q = PlayQueue()
         q.load(makeSongs("a", "b"), startIndex: 1)

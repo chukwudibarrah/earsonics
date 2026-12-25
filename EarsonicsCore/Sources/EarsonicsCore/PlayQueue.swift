@@ -291,6 +291,18 @@ public nonisolated struct PlayQueue: Codable, Equatable, Sendable {
         move(fromOffsets: [index], toOffset: currentIndex + 1)
     }
 
+    /// Moves one song in Up Next by `steps` places (down if positive), as far
+    /// as Up Next goes. Found by its entry, as the queue can move on while a
+    /// song is being moved. Returns how many places it moved.
+    @discardableResult
+    public mutating func moveUpNext(entryID: UUID, by steps: Int) -> Int {
+        guard let index = entries.firstIndex(where: { $0.id == entryID }), index > currentIndex else { return 0 }
+        let target = min(max(index + steps, currentIndex + 1), entries.count - 1)
+        guard target != index else { return 0 }
+        move(fromOffsets: [index], toOffset: target > index ? target + 1 : target)
+        return target - index
+    }
+
     /// Queue positions of everything after the current song.
     public var upNextOffsets: IndexSet {
         IndexSet(integersIn: min(currentIndex + 1, entries.count)..<entries.count)

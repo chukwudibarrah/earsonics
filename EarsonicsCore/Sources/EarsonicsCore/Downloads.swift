@@ -164,6 +164,30 @@ public final class DownloadStore {
         release(owner: collection.key, songIDs: collection.songIDs, serverID: serverID)
     }
 
+    /// Follows a playlist's new name.
+    public func rename(_ collection: DownloadedCollection, to name: String, serverID: UUID) {
+        var index = index(for: serverID)
+        guard index.collections[collection.key] != nil else { return }
+        index.collections[collection.key]?.name = name
+        indexes[serverID] = index
+        save(serverID)
+    }
+
+    /// Follows a song being taken out of a playlist: `songIDs` is what's
+    /// left. Songs nothing else needs are deleted. Songs added since the
+    /// download aren't fetched.
+    public func keepOnly(_ songIDs: [String], in collection: DownloadedCollection, serverID: UUID) {
+        var index = index(for: serverID)
+        guard let saved = index.collections[collection.key] else { return }
+        let left = Set(songIDs)
+        let dropped = saved.songIDs.filter { !left.contains($0) }
+        let had = Set(saved.songIDs)
+        index.collections[collection.key]?.songIDs = songIDs.filter(had.contains)
+        indexes[serverID] = index
+        save(serverID)
+        if !dropped.isEmpty { release(owner: collection.key, songIDs: dropped, serverID: serverID) }
+    }
+
     /// Stops keeping a song offline (whether downloaded on its own or as
     /// part of albums and playlists).
     public func remove(songId: String, serverID: UUID) {

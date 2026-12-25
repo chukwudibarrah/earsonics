@@ -1,3 +1,15 @@
+## 2.6: Edit the queue on Apple TV, edit playlists on iPhone and iPad
+
+- **Apple TV: edit the queue.** Hold Select on a song in the queue for Play next, Move and Remove from queue. Move picks the song up: Up and Down carry it, Select puts it down, and Back returns it to where it was.
+- **iPhone and iPad: rename and delete playlists,** from the playlist's More button or by holding its card. Deleting asks first; the songs stay in your library.
+- **iPhone and iPad: take a song out of a playlist.** Hold the song, then Remove from Playlist. If the playlist has changed on the server since it was opened, nothing is removed and the page updates, so the wrong song can't go. Apple TV now checks the same way.
+- **Downloaded playlists keep up:** renaming one renames its download, taking a song out removes that song's file (unless something else needs it), and deleting the playlist deletes its download.
+- **Apple TV: songs and albums no longer stay slightly dimmed** after you use their menu.
+- **Apple TV: artist pages open on Play all,** and the remote no longer stops responding there. The page could start on an album that Top songs then pushed off the screen, leaving nothing selected.
+- **Paused stays paused.** If a song couldn't be played and you paused while it was loading, the app skipped to the next song and started playing it. Now the next song waits. On every device.
+- **Playlists that hold a song twice** show and update both copies properly on iPhone and iPad.
+- **Tests:** moving songs through the queue and what a download keeps; editing the queue with the Apple TV remote; and renaming, deleting and removing from a playlist on iPhone, checked on the demo server.
+
 ## 2.5: Siri AI on iPhone and iPad
 
 - **Ask Siri AI for your music** on iPhone and iPad with iOS 27: "Play Blue Lines by Massive Attack in earsonics", "some reggae", "my road trip playlist", "something by Masego". It can shuffle, repeat, play next or add to the queue. Uses Apple's audio schemas; other devices, Apple TV included, keep asking the way they did.

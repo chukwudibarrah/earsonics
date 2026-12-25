@@ -652,7 +652,8 @@ public final class AudioPlayerService: NSObject {
     }
 
     // MARK: - Rebuild: sets up current track on active deck
-    public func rebuildPlayerItems() {
+    /// `playing: false` loads the track and leaves it paused.
+    public func rebuildPlayerItems(playing: Bool = true) {
         guard let srv = server else { return }
 
         resetTransition()
@@ -685,7 +686,7 @@ public final class AudioPlayerService: NSObject {
               let item = makePlayerItem(for: currentSong, server: srv, startingAt: offset) else { return }
 
         setItem(item, on: activeDeck)
-        intendsToPlay = true
+        intendsToPlay = playing
         currentTime = startPosition
         if startPosition > 0 {
             // Seek once the item is ready, then play (see `applyPendingSeek`),
@@ -693,7 +694,7 @@ public final class AudioPlayerService: NSObject {
             // that starts partway that's at most a second in, and it's also
             // where to go if the server ignores the offset.
             pendingSeek = (ObjectIdentifier(item), startPosition)
-        } else {
+        } else if playing {
             activeDeck.play()
         }
         beginListening()
@@ -1170,6 +1171,15 @@ public final class AudioPlayerService: NSObject {
         if transitionState == .crossfading { settleTransition() }
         playQueue.moveUpNext(fromOffsets: source, toOffset: destination)
         revalidatePrewarm()
+    }
+
+    /// Moves one song in Up Next by `steps` places; returns how many it moved.
+    @discardableResult
+    public func moveUpNext(entryID: UUID, by steps: Int) -> Int {
+        if transitionState == .crossfading { settleTransition() }
+        let moved = playQueue.moveUpNext(entryID: entryID, by: steps)
+        if moved != 0 { revalidatePrewarm() }
+        return moved
     }
 
     /// Makes the song at queue position `index` play next.
@@ -1651,7 +1661,8 @@ public final class AudioPlayerService: NSObject {
 
     /// The current track failed to load or stopped mid-stream. Skips ahead
     /// (without scrobbling) unless several tracks in a row have failed, in
-    /// which case playback stops with a message.
+    /// which case playback stops with a message. If it was paused, the next
+    /// track waits, paused, too: a failure mustn't start the music.
     private func handleActiveItemFailure(_ error: Error?) {
         let title = currentSong?.title ?? "track"
         // Only the localized description: the full error can embed the stream
@@ -1661,7 +1672,7 @@ public final class AudioPlayerService: NSObject {
 
         if consecutiveFailures < Self.maxConsecutiveFailures, playQueue.hasDifferentNext {
             playQueue.moveToNext()
-            rebuildPlayerItems()
+            rebuildPlayerItems(playing: intendsToPlay)
             playbackError = "Skipped “\(title)” because it couldn’t be played."
         } else {
             cancelPrewarm()

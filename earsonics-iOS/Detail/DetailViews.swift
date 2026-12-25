@@ -76,11 +76,32 @@ struct SongList: View {
     var groupsByDisc = false
     /// The page, for mix lists (see `PlaySource`).
     var source: String? = nil
+    /// Takes the song at a position out of the list (playlists).
+    var onRemove: ((Song, Int) -> Void)? = nil
+
+    /// A playlist can hold a song more than once, so rows are told apart by
+    /// the song and which copy of it this is.
+    private struct Row: Identifiable {
+        struct ID: Hashable { let songID: String; let copy: Int }
+        let id: ID
+        let index: Int
+        let song: Song
+    }
+
+    private var rows: [Row] {
+        var copies: [String: Int] = [:]
+        return songs.enumerated().map { index, song in
+            let copy = copies[song.id, default: 0]
+            copies[song.id] = copy + 1
+            return Row(id: .init(songID: song.id, copy: copy), index: index, song: song)
+        }
+    }
 
     var body: some View {
         let discs = Set(songs.compactMap(\.discNumber))
         LazyVStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
+            ForEach(rows) { row in
+                let (index, song) = (row.index, row.song)
                 if groupsByDisc, discs.count > 1, let disc = song.discNumber,
                    index == 0 || songs[index - 1].discNumber != disc {
                     Text("Disc \(disc)")
@@ -92,7 +113,7 @@ struct SongList: View {
                     Divider().padding(.leading, showsTrackNumbers ? 42 : 62)
                 }
                 SongRow(song: song, index: index, songs: songs, context: context, showsTrackNumber: showsTrackNumbers,
-                        source: source)
+                        source: source, onRemove: onRemove.map { remove in { remove(song, index) } })
             }
         }
         .card(cornerRadius: 22, padding: 12)
@@ -265,6 +286,9 @@ struct ArtistDetailView: View {
 struct PlaylistDetailView: View {
     let playlist: Playlist
     @State private var loaded: Playlist?
+    @State private var isRenaming = false
+    @State private var confirmsDelete = false
+    @Environment(\.dismiss) private var dismiss
 
     private var songs: [Song] { loaded?.songs ?? [] }
 
@@ -285,17 +309,35 @@ struct PlaylistDetailView: View {
             } else if songs.isEmpty {
                 ContentUnavailableView("This playlist is empty", systemImage: "music.note.list")
             } else {
-                SongList(songs: songs, context: .playlist(id: playlist.id))
+                SongList(songs: songs, context: .playlist(id: playlist.id)) { song, index in
+                    Task {
+                        if await LibraryStore.shared.removeSong(song, at: index, from: loaded ?? playlist),
+                           songs.indices.contains(index), songs[index].id == song.id {
+                            loaded?.songs?.remove(at: index)   // now; reloading can be slow
+                        }
+                        // Also after a failure: the playlist may have changed.
+                        await load()
+                    }
+                }
             }
         }
         .navigationTitle(loaded?.name ?? playlist.name)
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: playlist.id) {
-            do {
-                loaded = try await SubsonicClient.shared.getPlaylist(id: playlist.id)
-            } catch {
-                Messages.shared.showFailure("load the playlist", error)
+        .toolbar {
+            Menu("More", systemImage: "ellipsis") {
+                PlaylistEditMenu(isRenaming: $isRenaming, confirmsDelete: $confirmsDelete)
             }
+        }
+        .playlistEditing(loaded ?? playlist, isRenaming: $isRenaming, confirmsDelete: $confirmsDelete,
+                         onRename: { loaded?.name = $0; Task { await load() } }, onDelete: { dismiss() })
+        .task(id: playlist.id) { await load() }
+    }
+
+    private func load() async {
+        do {
+            loaded = try await SubsonicClient.shared.getPlaylist(id: playlist.id)
+        } catch {
+            Messages.shared.showFailure("load the playlist", error)
         }
     }
 }

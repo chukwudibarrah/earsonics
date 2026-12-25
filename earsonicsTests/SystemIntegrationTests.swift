@@ -70,6 +70,28 @@ struct InterruptionDecisionTests {
     }
 }
 
+/// A song that can't be loaded: the server is an address nothing answers, so
+/// nothing plays. A player of its own, as other tests need the shared one empty.
+@MainActor
+@Suite("Skipping a song that fails", .serialized)
+struct FailedSongTests {
+    @Test(arguments: [true, false])
+    func theNextSongWaitsIfItWasPaused(_ paused: Bool) async throws {
+        let server = Server(name: "Nothing here", url: "http://127.0.0.1:9", username: "u", password: "p")
+        let player = AudioPlayerService()
+        player.server = server
+        defer {
+            player.server = nil
+            LocalQueueStore.delete(serverID: server.id)
+        }
+        player.load(songs: makeSongs("a", "b", "c", "d"))
+        if paused { player.pause() }
+        for _ in 0..<2000 where player.currentSong?.id == "a" { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(player.currentSong?.id == "b", "the song that failed wasn't skipped")
+        #expect(player.intendsToPlay == !paused)
+    }
+}
+
 @Suite("Now Playing artwork")
 struct NowPlayingArtworkTests {
     /// The system calls the artwork handler on its own queue. If the handler

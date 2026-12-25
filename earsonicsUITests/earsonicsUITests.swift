@@ -67,6 +67,9 @@ final class earsonicsUITests: RemoteTestCase {
         press(.down)
         press(.select)
         waitFor(app.buttons["Play all"], "artist page didn't open")
+        // It used to start on an album, which Top songs then pushed away,
+        // leaving nothing focused.
+        XCTAssertTrue(waitUntil(timeout: 5) { self.app.buttons["Play all"].hasFocus }, "the page didn't start on Play all")
         openFirstAlbumFromArtistPage()
         switchTabFromDetail(to: "Home", detailMarker: app.buttons["Play next"])
     }

@@ -87,6 +87,8 @@ struct AlbumCard: View {
 /// size on a card.
 struct PlaylistCard: View {
     let playlist: Playlist
+    @State private var isRenaming = false
+    @State private var confirmsDelete = false
 
     var body: some View {
         NavigationLink(value: Route.playlist(playlist)) {
@@ -103,6 +105,8 @@ struct PlaylistCard: View {
             .contentShape(RoundedRectangle(cornerRadius: 22))
         }
         .buttonStyle(.plain)
+        .contextMenu { PlaylistEditMenu(isRenaming: $isRenaming, confirmsDelete: $confirmsDelete) }
+        .playlistEditing(playlist, isRenaming: $isRenaming, confirmsDelete: $confirmsDelete)
     }
 }
 
