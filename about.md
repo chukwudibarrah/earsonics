@@ -1,10 +1,10 @@
 # About earsonics
 
-earsonics is a native app for Apple TV, iPhone and iPad for listening to your own music library, through a Subsonic-compatible server you host yourself. Play it on the big screen, take it with you (with downloads for when you're offline), or use it in the car with CarPlay.
+earsonics is a native app for Apple TV, iPhone, iPad and Mac for listening to your own music library, through a Subsonic-compatible server you host yourself. Play it on the big screen, take it with you (with downloads for when you're offline), use it in the car with CarPlay, or keep it playing on your Mac while you work.
 
 ## Why it exists
 
-Most music apps assume you want someone else's catalogue and someone else's subscription. earsonics assumes the opposite: you already have a library — ripped CDs, purchased files, a lifetime of downloads — sitting on a server you run (Navidrome, Airsonic, Gonic, or anything else that speaks the Subsonic API), and you just want a good way to play it on your Apple TV, iPhone or iPad. No account, no subscription, no telemetry, no algorithmic feed you didn't ask for. You point it at your server, and it plays your music.
+Most music apps assume you want someone else's catalogue and someone else's subscription. earsonics assumes the opposite: you already have a library — ripped CDs, purchased files, a lifetime of downloads — sitting on a server you run (Navidrome, Airsonic, Gonic, or anything else that speaks the Subsonic API), and you just want a good way to play it on your Apple TV, iPhone, iPad or Mac. No account, no subscription, no telemetry, no algorithmic feed you didn't ask for. You point it at your server, and it plays your music.
 
 ## What it is (and isn't)
 
@@ -19,7 +19,7 @@ You are responsible for the server you connect earsonics to and the content on i
 
 ## Tech
 
-Built with SwiftUI for tvOS, iOS and iPadOS. The Apple TV app and the iPhone and iPad app share the same core, talking to your server over the [Subsonic REST API](http://www.subsonic.org/pages/api.jsp). No backend of its own, no analytics, no third-party SDKs — see the [privacy policy](privacy-policy.md) for exactly what's stored and sent. Source is available under the MIT license — see [`LICENSE`](LICENSE) — and contributions are welcome (see the [README](README.md#contributing)).
+Built with SwiftUI for tvOS, iOS, iPadOS and macOS. The Apple TV app, the iPhone and iPad app and the Mac app share the same core, talking to your server over the [Subsonic REST API](http://www.subsonic.org/pages/api.jsp). No backend of its own, no analytics, no third-party SDKs — see the [privacy policy](privacy-policy.md) for exactly what's stored and sent. Source is available under the MIT license — see [`LICENSE`](LICENSE) — and contributions are welcome (see the [README](README.md#contributing)).
 
 ## What's next
 

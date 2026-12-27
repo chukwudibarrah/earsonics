@@ -7,6 +7,7 @@
 - **Its own volume,** with a mute button, in the player card and Now Playing. Option-Command-Down mutes. AirPlay is in Now Playing.
 - **Handoff between iPhone, iPad and Mac:** carry on with the same queue, song and moment. The device you came from now pauses.
 - **"Continue from…" picks up where the song is now,** on every device. It used to go back to where the song was when the other device last saved it, often the start, and both devices then played. Now the other one pauses within about ten seconds (up to a minute on mobile data, and it needs version 3.0 too).
+- **The privacy policy, terms and about page cover the Mac,** and say that earsonics checks with your server whether you've carried on from another device.
 - **iPhone, iPad and Mac: search no longer says "No Results" for a moment** before it has finished looking.
 
 ## 2.6: Edit the queue on Apple TV, edit playlists on iPhone and iPad
