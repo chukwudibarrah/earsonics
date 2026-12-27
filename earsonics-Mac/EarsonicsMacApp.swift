@@ -26,10 +26,33 @@ struct EarsonicsMacApp: App {
         .defaultSize(width: 1240, height: 820)
         .commands { MacCommands() }
 
+        Window("Report a Problem", id: "report") { MacProblemReportView() }
+            .windowResizability(.contentSize)
+            .defaultLaunchBehavior(.suppressed)
+            .restorationBehavior(.disabled)
+            .commandsRemoved()
+
         Settings {
             MacSettingsView()
                 .environment(AppState.shared)
         }
+    }
+}
+
+/// The report is made when the window opens, not when the app does.
+private struct MacProblemReportView: View {
+    @State private var report: ProblemReport?
+    @AppStorage(AppearanceChoice.key) private var appearance = AppearanceChoice.defaultValue
+
+    var body: some View {
+        Group {
+            if let report { ProblemReportView(report: report) } else { Color.clear }
+        }
+        .frame(width: 560, height: 560)
+        .tint(AppState.shared.accentColor)
+        .preferredColorScheme(appearance.colorScheme)
+        .onAppear { report = .current(isConnected: AppState.shared.isConnected) }
+        .onDisappear { report = nil }
     }
 }
 

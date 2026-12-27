@@ -31,6 +31,11 @@ struct SettingsView: View {
     @State private var musicCacheSize: Int64 = 0
     @State private var artworkCacheSize: Int64 = 0
     @Environment(\.requestReview) private var requestReview
+    #if os(macOS)
+    @Environment(\.openWindow) private var openWindow
+    #else
+    @State private var problemReport: ProblemReport?
+    #endif
 
     var body: some View {
         @Bindable var appState = appState
@@ -168,6 +173,7 @@ struct SettingsView: View {
                 #endif
 
                 SettingsCard(title: "About", subtitle: "earsonics \(appVersion)", summary: nil) {
+                    Button("Report a Problem") { reportProblem() }
                     Button("Rate earsonics") { requestReview() }
                     Link("Write a Review", destination: URL(string: "https://apps.apple.com/app/id6766037499?action=write-review")!)
                     Link("Buy Me a Coffee", destination: URL(string: "https://buymeacoffee.com/cbarrah")!)
@@ -181,6 +187,19 @@ struct SettingsView: View {
         .navigationTitle("Settings")
         .toolbarTitleDisplayMode(.inlineLarge)
         .task { await refreshSizes() }
+        #if os(iOS)
+        .sheet(isPresented: Binding { problemReport != nil } set: { if !$0 { problemReport = nil } }) {
+            if let problemReport { NavigationStack { ProblemReportView(report: problemReport) } }
+        }
+        #endif
+    }
+
+    private func reportProblem() {
+        #if os(macOS)
+        openWindow(id: "report")
+        #else
+        problemReport = .current(isConnected: appState.isConnected)
+        #endif
     }
 
     private var serverCard: some View {

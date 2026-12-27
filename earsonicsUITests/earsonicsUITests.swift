@@ -153,6 +153,34 @@ final class SettingsNavigationUITests: RemoteTestCase {
         XCTAssertTrue(focused.label.hasPrefix("Rate earsonics"), "didn't return to the row; focused: \(focused.label)")
     }
 
+    /// "Report a problem" shows what's in the report with its QR code, and
+    /// nothing of the server's address or username.
+    func testReportAProblemShowsItsQRCode() {
+        app.launchArguments = ["-queueLaunchBehaviour", "startFresh", "-syncQueueWithServer", "NO"]
+        launchToHome()
+        selectTabFromRoot("Settings")
+
+        for _ in 0..<30 where !focused.label.hasPrefix("Report a problem") { press(.down, pause: 0.4) }
+        XCTAssertTrue(focused.label.hasPrefix("Report a problem"), "couldn't reach it; focused: \(focused.label)")
+
+        press(.select, pause: 1.5)
+        let qr = app.images["QR code for a problem report by email"]
+        XCTAssertTrue(qr.waitForExistence(timeout: 5), "the QR code didn't appear")
+        let report = app.staticTexts["problemReport"].label
+        XCTAssertTrue(report.contains("App: earsonics"), "unexpected report: \(report)")
+        XCTAssertTrue(report.contains("connected"), "unexpected report: \(report)")
+        let host = URL(string: TestServer.details.url)?.host() ?? TestServer.details.url
+        XCTAssertFalse(report.contains(host), "the server's address is in the report: \(report)")
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "report"
+        shot.lifetime = .keepAlways
+        add(shot)
+        XCTAssertTrue(focused.label == "Close", "Close isn't focused in the sheet; focused: \(focused.label)")
+        press(.select, pause: 1.5)
+        XCTAssertTrue(waitUntil(timeout: 5) { !qr.exists }, "the sheet didn't close")
+        XCTAssertTrue(focused.label.hasPrefix("Report a problem"), "didn't return to the row; focused: \(focused.label)")
+    }
+
     /// From the focused Quality row: opens its choices, picks `name`, and
     /// waits to be back on the row.
     private func choose(_ name: String, file: StaticString = #filePath, line: UInt = #line) {

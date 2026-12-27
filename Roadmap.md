@@ -8,6 +8,10 @@ Planned for upcoming versions. Order and contents may change; suggestions are we
 - AirPlay from the Mac.
 - Handoff between iPhone, iPad and Mac: carry on with the same queue, song and moment. Built early, as it's also how the iPhone and iPad Handoff added in 2.4 gets tested between two real devices.
 
+### 3.1
+
+- Report a Problem in Settings: an email with the last errors and the app's settings, which you see before you send it. No crash-reporting service.
+
 ### Later
 
 - Siri AI on the Mac, with the work done for iPhone and iPad in 2.5 (Apple offers its audio schemas there too).

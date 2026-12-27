@@ -7,6 +7,7 @@ struct SettingsView: View {
     private let player = AudioPlayerService.shared
     @State private var showDonationQR = false
     @State private var showReviewQR = false
+    @State private var showProblemReport = false
     @State private var cacheSize: Int64 = 0
     @State private var audioCacheSize: Int64 = 0
     @State private var isClearingCache = false
@@ -185,6 +186,19 @@ struct SettingsView: View {
 
                 // About section
                 Section(header: TVSectionHeader(title: "About", subtitle: "Ratings, support and the source code").textCase(nil)) {
+                    Button {
+                        showProblemReport = true
+                    } label: {
+                        HStack {
+                            Text("Report a problem")
+                            Spacer()
+                            Text("Show QR").foregroundColor(.secondary)
+                        }
+                    }
+                    .sheet(isPresented: $showProblemReport) {
+                        ProblemReportView(report: .current(isConnected: appState.isConnected))
+                    }
+
                     // tvOS has no in-app review prompt (StoreKit's
                     // requestReview isn't available), and App Store rules
                     // don't allow custom review pop-ups, so this is a QR

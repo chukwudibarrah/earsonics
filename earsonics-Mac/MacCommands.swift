@@ -21,6 +21,8 @@ struct MacCommands: Commands {
         CommandGroup(before: .sidebar) { MacGoCommands() }
         CommandMenu("Controls") { MacControlsCommands() }
         CommandGroup(replacing: .help) {
+            Button("Report a Problem…") { openWindow(id: "report") }
+            Divider()
             Link("earsonics on GitHub", destination: URL(string: "https://github.com/chukwudibarrah/earsonics")!)
             Link("Privacy Policy", destination: URL(string: "https://github.com/chukwudibarrah/earsonics/blob/main/privacy-policy.md")!)
         }
