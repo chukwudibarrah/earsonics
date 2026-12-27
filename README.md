@@ -56,7 +56,7 @@
 
 - Apple TV running tvOS 26.4 or later, an iPhone or iPad running iOS or iPadOS 26.4 or later, or a Mac running macOS 26.4 or later (from version 3.0)
 - A running Subsonic-API-compatible server ([Navidrome](https://www.navidrome.org/), [Airsonic-Advanced](https://github.com/airsonic-advanced/airsonic-advanced), [Gonic](https://github.com/sentriz/gonic), etc.) reachable from the device
-- To build from source: Xcode 26 or later (the apps target tvOS, iOS and macOS 26.4). To just use the app, [install it from the App Store](https://apps.apple.com/app/id6766037499) on your Apple TV, iPhone or iPad.
+- To build from source: Xcode 26 or later (the apps target tvOS, iOS and macOS 26.4). To just use the app, [install it from the App Store](https://apps.apple.com/app/id6766037499) on your Apple TV, iPhone or iPad, or on your Mac from version 3.0.
 
 ## Building & running
 

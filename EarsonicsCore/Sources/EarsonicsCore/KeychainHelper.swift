@@ -8,7 +8,9 @@ import Security
 ///
 /// Stored with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`: available
 /// after the first unlock following a reboot, and never included in encrypted
-/// backups or synced to other devices.
+/// backups or synced to other devices. The Mac ignores that setting: there
+/// it's in the login keychain, which isn't synced but is in the user's own
+/// backups (the privacy policy says so).
 ///
 /// `nonisolated`: Keychain calls are thread-safe and can block, so they
 /// shouldn't be tied to the main actor.
