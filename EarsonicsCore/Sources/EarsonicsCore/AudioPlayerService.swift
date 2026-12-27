@@ -1327,6 +1327,7 @@ public final class AudioPlayerService: NSObject {
                                                               note: intendsToPlay || !isActiveServer ? note : nil,
                                                               server: srv)
             } catch {
+                ProblemLog.shared.note("Couldn't save the queue to the server", error)
                 Self.log.error("Couldn't save the play queue to the server: \(error.localizedDescription, privacy: .public)")
             }
         }
@@ -1345,6 +1346,7 @@ public final class AudioPlayerService: NSObject {
             do {
                 remote = try await SubsonicClient.shared.getPlayQueue(server: srv)
             } catch {
+                ProblemLog.shared.note("Couldn't load the queue from the server", error)
                 Self.log.error("Couldn't load the play queue from the server: \(error.localizedDescription, privacy: .public)")
             }
         }
@@ -1561,6 +1563,7 @@ public final class AudioPlayerService: NSObject {
     /// server: the queue there is the other device's now.
     public func stopForOtherDevice(named device: String) {
         guard intendsToPlay || isPlaying else { return }
+        ProblemLog.shared.note("Paused: another device carried on")
         if transitionState != .idle { settleTransition() }
         pause()
         queueSaveTask?.cancel()
@@ -1811,6 +1814,7 @@ public final class AudioPlayerService: NSObject {
         let title = currentSong?.title ?? "track"
         // Only the localized description: the full error can embed the stream
         // URL, which carries the auth token and salt.
+        ProblemLog.shared.note("Playback failed", error)
         Self.log.error("Playback failed: \(error?.localizedDescription ?? "unknown error", privacy: .public)")
         consecutiveFailures += 1
 

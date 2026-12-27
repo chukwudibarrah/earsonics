@@ -94,6 +94,7 @@ enum HandoffReceiver {
         guard let state = HandoffState(userInfo: activity.userInfo) else { return }
         let store = AppState.shared.serverStore
         guard let server = state.server(in: store.servers) else {
+            ProblemLog.shared.note("Handoff: the server isn't added here")
             let host = URL(string: state.serverURL)?.host() ?? state.serverURL
             return Messages.shared.show("Add \(host) in Settings › Servers to carry on here.")
         }
@@ -114,6 +115,7 @@ enum HandoffReceiver {
             }
             defer { notice.cancel() }
             if !(await player.continueHandoff(state)) {
+                ProblemLog.shared.note("Handoff: the song wasn't found on the server")
                 Messages.shared.show("Couldn’t find that song on your server.")
             }
         }

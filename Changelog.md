@@ -1,3 +1,7 @@
+## 3.1 (unreleased)
+
+- **Report a Problem,** in Settings › About on every device (and the Mac's Help menu). It starts an email with the app version, device, server software, playback settings and the last errors, so a fault can be found without guessing. You see all of it first, and nothing is sent until you send the email. On Apple TV it's a QR code to scan with your phone. Your server's address, your username and password, and what you play are never in it.
+
 ## 3.0: earsonics for Mac (unreleased)
 
 - **A native Mac app**, with the iPad app's layout: your library in the sidebar, the same pages beside it, and the player in the corner. It streams, caches and downloads music, and has its own Settings window.

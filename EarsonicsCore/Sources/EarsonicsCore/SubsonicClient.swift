@@ -257,8 +257,19 @@ public final class SubsonicClient {
     // MARK: - Ping
     public func ping(server srv: Server) async throws -> Bool {
         let r = try await fetch(endpoint: "ping.view", server: srv)
+        // Only letters, digits and dots, in case a server puts more in it.
+        serverSoftware[srv.id] = [r.type, r.serverVersion].compactMap { $0 }
+            .map { String($0.prefix(30).filter { $0.isASCII && ($0.isLetter || $0.isNumber || ".- ".contains($0)) }) }
+            .joined(separator: " ")
         return r.status == "ok"
     }
+
+    /// The server software and its version, e.g. "navidrome 0.66.0", once it
+    /// has answered. For `ProblemReport`; older servers don't say.
+    func software(of server: Server) -> String? {
+        serverSoftware[server.id].flatMap { $0.isEmpty ? nil : $0 }
+    }
+    private var serverSoftware: [UUID: String] = [:]
 
     // MARK: - Artists
     public func getArtists(server srv: Server? = nil) async throws -> [Artist] {
@@ -680,6 +691,9 @@ public nonisolated struct SubsonicError_: Decodable, Sendable {
 public nonisolated struct SubsonicResponseBody: Decodable, Sendable {
     public let status: String
     public let version: String?
+    /// OpenSubsonic: the server software and its version.
+    public let type: String?
+    public let serverVersion: String?
     public let error: SubsonicError_?
 
     // Browse

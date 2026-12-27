@@ -58,6 +58,7 @@ final class AppState {
     @ObservationIgnored private var notificationTokens: [NSObjectProtocol] = []
 
     init() {
+        ProblemLog.shared.note("App opened")
         syncActiveServer()
         observeActiveServer()
         observePlayback()
@@ -165,6 +166,7 @@ final class AppState {
             isConnected = ok
             connectionError = nil
         } catch {
+            ProblemLog.shared.note("Couldn't connect to the server", error)
             isConnected = false
             connectionError = error.localizedDescription
         }

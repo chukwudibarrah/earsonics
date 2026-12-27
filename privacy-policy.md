@@ -15,7 +15,7 @@ earsonics does not collect, store or share any of the following, with us or with
 - Personal information (name, email address, phone number)
 - Location data
 - Device identifiers or advertising identifiers
-- Usage analytics or crash reports
+- Usage analytics or automatic crash reports
 - Behavioural or tracking data of any kind
 - Payment information
 
@@ -42,6 +42,8 @@ Caches are kept in the system's cache storage, which the system may clear when s
 
 **Top Shelf and widgets.** So the Apple TV Home Screen, and the widgets and controls on iPhone and iPad, can show your music, earsonics saves a short list of your recently played, newly added and favourite albums, with their covers. On iPhone and iPad it also saves the song that's playing and your theme. Only earsonics and its own Top Shelf, widgets and controls can read these. They never contain your password. The Mac app has no widgets and doesn't save this list.
 
+**Recent errors.** From version 3.1, earsonics keeps a short list of the last things that went wrong, such as "Playback failed" with an error code and the time, for "Report a Problem" (below). It never holds your server's address, your username or password, or what you play. It stays on your device, in the cache storage, unless you send it.
+
 **Removing it.** Removing a server deletes its password, its saved queue and, on iPhone, iPad and Mac, the music you downloaded from it. On Apple TV, iPhone and iPad, deleting the app deletes its settings, caches and downloads. On a Mac, these can stay in your user Library folder after you delete the app, so remove your servers and empty the caches in Settings first. The system may keep a Keychain password after an app is deleted, so remove your servers in earsonics before you delete it if you want to be sure their passwords are gone.
 
 Your own backups can include the app's settings, such as your server's address and username. Backups of an iPhone or iPad (iCloud or a computer) don't include passwords in a form another device can use. Backups of a Mac include your login keychain, as described above.
@@ -63,6 +65,10 @@ earsonics talks directly to the server address you enter, and to nothing else. I
 What your server does with this information is up to the server and how you've set it up. Some servers, for example, use services such as Last.fm to suggest similar songs or to share your listening history. earsonics never contacts those services itself.
 
 We never see any of this data. earsonics is only a client: it talks to your server, not ours.
+
+## Reporting a problem
+
+earsonics never sends crash or error reports by itself. If you choose "Report a Problem" in Settings (from version 3.1), earsonics starts an email to us in your own email app, with the app's version, your device model and system version, your server's software and version, your playback settings, how many songs are in your queue, and the list of recent errors described above. On Apple TV it shows a QR code that starts the email on your phone. You see all of it first, and nothing is sent unless you send the email. We then have your email address and what you wrote, and use them only to look into the problem and reply.
 
 ## Apple features
 

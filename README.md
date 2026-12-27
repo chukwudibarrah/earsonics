@@ -32,6 +32,7 @@
 - Star/unstar and playlist management (create, rename, delete, add and remove songs) synced back to your server
 - Selectable stream quality — original (lossless) or server-transcoded MP3 at 320/192 kbps
 - On-device caching of played songs and cover art, with a configurable size cap and one-tap clearing
+- Report a Problem in Settings: starts an email with recent errors and settings, which you see first (from version 3.1). No crash-reporting service
 - Multiple servers, switchable from Settings; credentials are stored in the Keychain, never in plain text
 - A focus-driven tvOS interface: marquee text for long titles, accent-colour focus rings, and a safe-area-aware now-playing bar
 

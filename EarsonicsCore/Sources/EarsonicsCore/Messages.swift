@@ -36,8 +36,9 @@ public final class Messages {
     /// "Couldn't <action>." plus the reason, for a failed action. A request
     /// that was cancelled (e.g. a search superseded by more typing, or a
     /// screen closed mid-load) isn't a failure and shows nothing.
-    public func showFailure(_ action: String, _ error: Error) {
+    public func showFailure(_ action: String, _ error: Error, file: String = #fileID, line: Int = #line) {
         if error is CancellationError || (error as? URLError)?.code == .cancelled { return }
+        ProblemLog.shared.noteFailure(action, error, file: file, line: line)
         show("Couldn’t \(action). \(error.localizedDescription)")
     }
 }

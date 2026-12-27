@@ -64,6 +64,48 @@ final class PhoneFoundationUITests: XCTestCase {
         XCTAssertEqual(pauses.count, 0)
     }
 
+    /// Settings › About › Report a Problem shows what would be sent, without
+    /// the server's address.
+    @MainActor
+    func testReportAProblem() throws {
+        let app = makeApp()
+        app.launchEnvironment = [
+            "EARSONICS_UITEST_SERVER_URL": TestServer.details.url,
+            "EARSONICS_UITEST_USERNAME": TestServer.details.username,
+            "EARSONICS_UITEST_PASSWORD": TestServer.details.password,
+            "EARSONICS_UITEST_CLEAR_LOCAL_QUEUE": "1",
+        ]
+        app.launchArguments = ["-queueLaunchBehaviour", "startFresh", "-syncQueueWithServer", "NO"]
+        app.launch()
+        dismissSystemAlerts(waiting: 4)
+
+        XCTAssertTrue(app.tab("Settings").waitForExistence(timeout: 20))
+        app.tab("Settings").tap()
+        let about = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'About'")).firstMatch
+        XCTAssertTrue(app.staticTexts["Playback"].firstMatch.waitForExistence(timeout: 10))
+        reveal(about, in: app)
+        about.tap()
+        let row = app.buttons["Report a Problem"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "no Report a Problem in About")
+        reveal(row, in: app)
+        row.tap()
+
+        let report = app.staticTexts["problemReport"]
+        XCTAssertTrue(report.waitForExistence(timeout: 5), "the report didn't open")
+        XCTAssertTrue(report.label.contains("App: earsonics"), "unexpected report: \(report.label)")
+        let host = URL(string: TestServer.details.url)?.host() ?? TestServer.details.url
+        XCTAssertFalse(report.label.contains(host), "the server's address is in the report: \(report.label)")
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "report"
+        shot.lifetime = .keepAlways
+        add(shot)
+
+        app.buttons["Copy"].tap()
+        XCTAssertTrue(app.buttons["Copied"].waitForExistence(timeout: 3), "Copy didn't say so")
+        app.buttons["Close"].tap()
+        XCTAssertTrue(report.waitForNonExistence(timeout: 5), "the report didn't close")
+    }
+
     /// A list that plays as a mix (Library › Songs) knows it's what's
     /// playing: Play becomes Pause, then Resume once paused.
     @MainActor
