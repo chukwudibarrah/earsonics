@@ -11,6 +11,8 @@ import EarsonicsCore
 struct NowPlayingView: View {
     enum Panel { case lyrics, queue }
 
+    /// Closes it where it isn't presented by the system (the Mac's window).
+    var close: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     private let player = AudioPlayerService.shared
@@ -34,6 +36,7 @@ struct NowPlayingView: View {
                                 .aspectRatio(1, contentMode: .fit)
                                 .frame(maxWidth: 520)
                                 .shadow(color: .black.opacity(0.35), radius: 24, y: 14)
+                                .coverTakesRoomFirst()
                             controls(for: song)
                             Spacer(minLength: 0)
                         }
@@ -70,14 +73,19 @@ struct NowPlayingView: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .background { NowPlayingBackground(coverArt: player.currentSong?.coverArt) }
+        #if os(iOS)
         .preferredColorScheme(.dark)
+        #endif
         // The queue ended or was cleared: nothing left to show.
-        .onChange(of: player.currentSong == nil) { _, isEmpty in if isEmpty { dismiss() } }
+        .onChange(of: player.currentSong == nil) { _, isEmpty in if isEmpty { closeView() } }
     }
+
+    private func closeView() { if let close { close() } else { dismiss() } }
 
     private var header: some View {
         HStack {
-            Button("Close", systemImage: "chevron.down") { dismiss() }
+            Button("Close", systemImage: "chevron.down") { closeView() }
+                .keyboardShortcut(.cancelAction)
                 .labelStyle(.iconOnly)
                 .font(.title3.weight(.semibold))
                 .frame(width: 44, height: 44)
@@ -95,11 +103,12 @@ struct NowPlayingView: View {
                 } label: {
                     Image(systemName: "ellipsis").font(.title3.weight(.semibold)).frame(width: 44, height: 44)
                 }
+                .iconMenu()
                 .accessibilityLabel("More")
                 .accessibilityIdentifier("nowPlaying.more")
             }
         }
-        .buttonStyle(.plain)
+        .symbolButton(size: 44)
     }
 
     @ViewBuilder private func controls(for song: Song) -> some View {
@@ -126,8 +135,12 @@ struct NowPlayingView: View {
                 Spacer()
                 panelButton(.queue, symbol: "list.bullet", label: "Queue")
             }
+            #if os(macOS)
+            VolumeSlider()
+            #else
             SystemVolumeSlider()
                 .frame(height: 34)
+            #endif
         }
     }
 
@@ -156,7 +169,7 @@ struct NowPlayingView: View {
                     .accessibilityIdentifier("nowPlaying.next")
             }
             .labelStyle(.iconOnly)
-            .buttonStyle(.plain)
+            .symbolButton(size: 36)
             Scrubber(identifier: "nowPlaying.position")
             HStack {
                 panelButton(.lyrics, symbol: "quote.bubble", label: "Lyrics")
@@ -176,6 +189,11 @@ struct NowPlayingView: View {
             withAnimation(.snappy) { panel = (panel == target) ? nil : target }
         }
         .labelStyle(.iconOnly)
+        #if os(macOS)
+        .symbolButton(size: 44)
+        #else
+        .buttonStyle(.borderless)
+        #endif
         .font(.title3)
         .frame(width: 44, height: 44)
         .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
@@ -209,6 +227,25 @@ private struct NowPlayingBackground: View {
 
 /// The system AirPlay / output picker (AirPlay 2 speakers, HomePod,
 /// Bluetooth).
+#if os(macOS)
+private struct RoutePicker: NSViewRepresentable {
+    func makeNSView(context: Context) -> AVRoutePickerView {
+        let view = AVRoutePickerView()
+        view.isRoutePickerButtonBordered = false
+        return view
+    }
+
+    func updateNSView(_ view: AVRoutePickerView, context: Context) {
+        // On the Mac the picker sends one player's sound to a speaker, and
+        // songs take turns on two (see `AudioPlayerService.playingDeck`).
+        _ = AudioPlayerService.shared.currentSong
+        view.player = AudioPlayerService.shared.playingDeck
+        view.setRoutePickerButtonColor(.secondaryLabelColor, for: .normal)
+        view.setRoutePickerButtonColor(NSColor(context.environment.appAccent), for: .active)
+    }
+}
+
+#else
 private struct RoutePicker: UIViewRepresentable {
     func makeUIView(context: Context) -> AVRoutePickerView {
         let view = AVRoutePickerView()
@@ -230,3 +267,4 @@ private struct SystemVolumeSlider: UIViewRepresentable {
 
     func updateUIView(_ view: MPVolumeView, context: Context) {}
 }
+#endif

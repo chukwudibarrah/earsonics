@@ -122,7 +122,16 @@ final class PlaylistEditingUITests: XCTestCase {
         XCTAssertTrue(old.hasPrefix("00 earsonics test"), "the name isn't filled in: “\(old)”")
         // The cursor starts at the end.
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + name)
-        alert.buttons["Save"].tap()
+        // Typing hides the keyboard for a moment and the alert moves with it,
+        // so a tap straight away can miss.
+        let save = alert.buttons["Save"]
+        var last = CGRect.null
+        for _ in 0..<10 where save.frame != last {
+            last = save.frame
+            Thread.sleep(forTimeInterval: 0.7)
+        }
+        save.tap()
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 5), "Save didn't close the alert")
     }
 
     /// Song rows read "Title, Artist, 3:21".

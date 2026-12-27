@@ -2,7 +2,6 @@
 import Foundation
 import Observation
 import os
-import UIKit
 
 /// A downloaded album or playlist (what the user asked to keep offline).
 public nonisolated struct DownloadedCollection: Codable, Hashable, Identifiable, Sendable {
@@ -343,7 +342,7 @@ public final class DownloadStore {
                 request.allowsExpensiveNetworkAccess = allowsCellular
                 request.allowsConstrainedNetworkAccess = allowsCellular
                 guard let (data, response) = try? await URLSession.shared.data(for: request),
-                      (response as? HTTPURLResponse)?.statusCode == 200, UIImage(data: data) != nil else { continue }
+                      (response as? HTTPURLResponse)?.statusCode == 200, PlatformImage(data: data) != nil else { continue }
                 try? FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try? data.write(to: destination, options: .atomic)
             }

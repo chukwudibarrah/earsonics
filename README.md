@@ -5,7 +5,7 @@
 <h1 align="center">earsonics</h1>
 
 <p align="center">
-  A native Apple TV, iPhone and iPad client for Subsonic-compatible music servers (Navidrome, Airsonic, Subsonic, Gonic, etc.), built with SwiftUI.
+  A native Apple TV, iPhone, iPad and Mac client for Subsonic-compatible music servers (Navidrome, Airsonic, Subsonic, Gonic, etc.), built with SwiftUI.
 </p>
 
 <p align="center">
@@ -26,7 +26,8 @@
 - Autoplay when an album, playlist or mix ends — similar songs, the same artist, similar artists, same genre or random (or stop), set separately for albums and for playlists/mixes
 - Scrobbling with the usual rules (half the track or four minutes), and the Siri Remote's play/pause button from anywhere
 - Siri on Apple TV, iPhone and iPad (Siri AI too, on iPhone and iPad with iOS 27): "Play Blue Lines by Massive Attack in earsonics", a playlist by name, or "Play my favourites in earsonics"
-- Handoff between iPhone and iPad, and Home Screen widgets in the app's colours
+- Handoff between iPhone, iPad and Mac, and Home Screen widgets in the app's colours on iPhone and iPad
+- On the Mac: a Controls menu with keyboard shortcuts, media keys, AirPlay, its own volume, and music that keeps playing with the window closed
 - Edit the queue: play next, move and remove songs (on Apple TV, hold Select on a song)
 - Star/unstar and playlist management (create, rename, delete, add and remove songs) synced back to your server
 - Selectable stream quality — original (lossless) or server-transcoded MP3 at 320/192 kbps
@@ -53,14 +54,14 @@
 
 ## Requirements
 
-- Apple TV running tvOS 26.4 or later, or an iPhone or iPad running iOS or iPadOS 26.4 or later
+- Apple TV running tvOS 26.4 or later, an iPhone or iPad running iOS or iPadOS 26.4 or later, or a Mac running macOS 26.4 or later (from version 3.0)
 - A running Subsonic-API-compatible server ([Navidrome](https://www.navidrome.org/), [Airsonic-Advanced](https://github.com/airsonic-advanced/airsonic-advanced), [Gonic](https://github.com/sentriz/gonic), etc.) reachable from the device
-- To build from source: Xcode 26 or later (the apps target tvOS 26.4 and iOS 26.4). To just use the app, [install it from the App Store](https://apps.apple.com/app/id6766037499) on your Apple TV, iPhone or iPad.
+- To build from source: Xcode 26 or later (the apps target tvOS, iOS and macOS 26.4). To just use the app, [install it from the App Store](https://apps.apple.com/app/id6766037499) on your Apple TV, iPhone or iPad.
 
 ## Building & running
 
 1. Clone the repo and open `earsonics.xcodeproj` in Xcode.
-2. Select the `earsonics` scheme and an Apple TV simulator or a physical device.
+2. Select a scheme: `earsonics` (Apple TV), `earsonics-iOS` (iPhone and iPad) or `earsonics-Mac`, and a simulator, device or your Mac to run it on.
 3. Build and run (⌘R).
 4. On first launch, add your server's URL, username, and password from the Servers screen.
 
@@ -68,7 +69,7 @@ No API keys, secrets, or backend configuration are required — the app talks di
 
 ## Architecture at a glance
 
-The app is in two parts: **`EarsonicsCore/`**, a local Swift package with everything that isn't UI (it builds for tvOS and iOS, so future iPhone/iPad and Mac apps can share it), and **`earsonics/`**, the Apple TV app's screens and app state. Swift 6 language mode throughout; state uses `@Observable`.
+Everything that isn't UI is in **`EarsonicsCore/`**, a local Swift package shared by all the apps. The apps' screens are in **`earsonics/`** (Apple TV), **`earsonics-iOS/`** (iPhone and iPad) and **`earsonics-Mac/`** (the Mac's window, menus and settings window, around the iPad app's pages). Swift 6 language mode throughout; state uses `@Observable`.
 
 In `EarsonicsCore/Sources/EarsonicsCore/`:
 
@@ -87,7 +88,7 @@ In `earsonics/`:
 - **`ViewModels/`** — `AppState` (settings and wiring) and `@MainActor` view models that own network state per screen.
 - **`Views/`** — SwiftUI views, tvOS-focus-first.
 
-In `SharedApp/` (built into both the Apple TV and the iPhone and iPad apps):
+In `SharedApp/` (app state and theme for every app, and Siri for all but the Mac):
 
 - **`SiriMediaHandler.swift`** — finds and plays what Siri is asked for. Apple TV doesn't support App Shortcuts, so there every request comes this way. Siri can only be tried on a real device; debug builds record each request in `Library/Caches/siri-requests.log`.
 

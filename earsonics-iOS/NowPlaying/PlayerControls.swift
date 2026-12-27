@@ -99,7 +99,7 @@ struct TransportControls: View {
                 .accessibilityValue(player.repeatMode == .off ? "Off" : player.repeatMode == .all ? "All" : "One")
         }
         .labelStyle(.iconOnly)
-        .buttonStyle(.plain)
+        .symbolButton(size: 44)
         .font(.title3)
     }
 }
@@ -121,7 +121,7 @@ struct FavouriteButton: View {
         .font(font)
         .foregroundStyle(isStarred ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
         .sensoryFeedback(.selection, trigger: isStarred)
-        .buttonStyle(.plain)
+        .symbolButton()
         .contentTransition(.symbolEffect(.replace))
         .accessibilityIdentifier(identifier)
     }
@@ -151,6 +151,7 @@ struct AddToPlaylistButton: View {
                 .foregroundStyle(.secondary)
         }
         .menuOrder(.fixed)
+        .iconMenu()
         // Menus take the accent colour; match the heart beside it.
         .tint(.secondary)
         .task { await LibraryStore.shared.loadPlaylists() }

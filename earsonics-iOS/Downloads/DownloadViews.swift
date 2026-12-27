@@ -306,7 +306,7 @@ struct DownloadedCollectionView: View {
                      groupsByDisc: collection.kind == .album)
         }
         .navigationTitle(collection.name)
-        .navigationBarTitleDisplayMode(.inline)
+        .inlinePageTitle()
         .toolbar {
             Button("Remove Download", systemImage: "trash", role: .destructive) { confirmsRemove = true }
         }

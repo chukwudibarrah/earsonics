@@ -1,13 +1,13 @@
 // swift-tools-version: 6.2
 import PackageDescription
 
-/// The code shared by every earsonics app (Apple TV now; iPhone, iPad and Mac
-/// later): models, the Subsonic client, the play queue and player, caches,
+/// The code shared by every earsonics app (Apple TV, iPhone, iPad and Mac):
+/// models, the Subsonic client, the play queue and player, caches,
 /// queue sync, scrobbling and autoplay. No screens — each platform's app has
 /// its own.
 let package = Package(
     name: "EarsonicsCore",
-    platforms: [.tvOS("26.4"), .iOS("26.4")],
+    platforms: [.tvOS("26.4"), .iOS("26.4"), .macOS("26.4")],
     products: [
         .library(name: "EarsonicsCore", targets: ["EarsonicsCore"]),
     ],

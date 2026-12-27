@@ -93,7 +93,9 @@ struct LyricsPanel: View {
 /// Songs added automatically when the queue ran out are marked Autoplay.
 struct QueuePanel: View {
     private let player = AudioPlayerService.shared
+    #if os(iOS)
     @State private var editMode = EditMode.inactive
+    #endif
     @State private var confirmsClear = false
 
     var body: some View {
@@ -123,6 +125,18 @@ struct QueuePanel: View {
                                     .tint(.accentColor)
                                 }
                             }
+                            #if os(macOS)
+                            // A mouse can't swipe.
+                            .contextMenu {
+                                Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") {
+                                    player.playNext(entryAt: index)
+                                }
+                                .disabled(index == current + 1)
+                                Button("Remove from Queue", systemImage: "minus.circle", role: .destructive) {
+                                    player.removeFromQueue(at: [index])
+                                }
+                            }
+                            #endif
                     }
                     .onMove { source, destination in player.moveUpNext(from: source, to: destination) }
                     .onDelete { offsets in player.removeFromUpNext(at: offsets) }
@@ -132,9 +146,11 @@ struct QueuePanel: View {
                         Spacer()
                         if !upNext.isEmpty {
                             Button("Clear") { confirmsClear = true }
+                            #if os(iOS)
                             Button(editMode.isEditing ? "Done" : "Edit") {
                                 withAnimation { editMode = editMode.isEditing ? .inactive : .active }
                             }
+                            #endif
                         }
                     }
                     .textCase(nil)
@@ -142,9 +158,14 @@ struct QueuePanel: View {
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
+            #if os(iOS)
             .environment(\.editMode, $editMode)
+            #endif
             .accessibilityIdentifier("queueList")
+            #if os(iOS)
+            // (On the Mac this would put the row under its own heading.)
             .onAppear { proxy.scrollTo(current, anchor: .top) }
+            #endif
             .confirmationDialog("Clear Up Next?", isPresented: $confirmsClear, titleVisibility: .visible) {
                 Button("Clear \(upNext.count.counted("song"))", role: .destructive) { player.clearUpNext() }
             } message: {
@@ -154,7 +175,7 @@ struct QueuePanel: View {
     }
 
     private func row(_ entry: QueueEntry, index: Int, isCurrent: Bool) -> some View {
-        Button {
+        PressableRow {
             if !isCurrent { player.playFromQueue(index: index) }
         } label: {
             HStack(spacing: 12) {
@@ -177,7 +198,6 @@ struct QueuePanel: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .listRowBackground(Color.clear)
         .accessibilityLabel("\(entry.song.title), \(entry.song.artist ?? "")\(entry.isAutoplay ? ", autoplay" : "")")
         .accessibilityHint(isCurrent ? "" : "Plays this song")

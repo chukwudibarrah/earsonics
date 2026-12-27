@@ -1,5 +1,5 @@
 // earsonics-iOS/NowPlaying/Handoff.swift
-import UIKit
+import Foundation
 import EarsonicsCore
 
 /// Offers what's playing to the user's other devices (Handoff): the song
@@ -7,7 +7,7 @@ import EarsonicsCore
 /// from the same point (see `HandoffReceiver`). Apple TV doesn't take part
 /// in Handoff.
 @MainActor
-final class HandoffPublisher {
+final class HandoffPublisher: NSObject, NSUserActivityDelegate {
     static let shared = HandoffPublisher()
 
     private struct Playing: Equatable {
@@ -66,15 +66,24 @@ final class HandoffPublisher {
         if offered?.songID != state.songID { player.scheduleQueueSave(after: .zero) }
 
         let activity = activity ?? NSUserActivity(activityType: HandoffState.activityType)
+        activity.delegate = self
         activity.title = [song.title, song.artist].compactMap(\.self).joined(separator: " – ")
         activity.isEligibleForHandoff = true
         activity.isEligibleForSearch = false
+        #if os(iOS)
         activity.isEligibleForPrediction = false
+        #endif
         activity.userInfo = state.userInfo
         activity.needsSave = true
         activity.becomeCurrent()
         self.activity = activity
         offered = state
+    }
+
+    /// Another device carried on with the song, so it stops here. (Called on
+    /// a background thread.)
+    nonisolated func userActivityWasContinued(_ userActivity: NSUserActivity) {
+        Task { @MainActor in AudioPlayerService.shared.stopForOtherDevice(named: "your other device") }
     }
 }
 
@@ -98,6 +107,12 @@ enum HandoffReceiver {
                 }
                 guard player.server?.id == server.id else { return }
             }
+            // On a slow server nothing would seem to be happening.
+            let notice = Task {
+                try? await Task.sleep(for: .seconds(1))
+                if !Task.isCancelled { Messages.shared.show("Carrying on from your other device…") }
+            }
+            defer { notice.cancel() }
             if !(await player.continueHandoff(state)) {
                 Messages.shared.show("Couldn’t find that song on your server.")
             }

@@ -10,7 +10,8 @@ struct SearchView: View {
     /// it in the tab bar; this page shows what it finds.
     @Binding var query: String
     @State private var results = SearchResult(artists: [], albums: [], songs: [])
-    @State private var isSearching = false
+    /// What `results` are for, so "No Results" waits for the search to finish.
+    @State private var searched = ""
     @State private var genres: [Genre] = []
     @AppStorage("recentSearches") private var recentStore = ""
 
@@ -22,7 +23,7 @@ struct SearchView: View {
             VStack(alignment: .leading, spacing: 28) {
                 if trimmed.isEmpty {
                     quickStarts
-                } else if !isSearching && results.artists.isEmpty && results.albums.isEmpty && results.songs.isEmpty {
+                } else if searched == trimmed && results.artists.isEmpty && results.albums.isEmpty && results.songs.isEmpty {
                     ContentUnavailableView.search(text: trimmed).padding(.top, 40)
                 } else {
                     resultsView
@@ -116,13 +117,12 @@ struct SearchView: View {
             results = SearchResult(artists: [], albums: [], songs: [])
             return
         }
-        isSearching = true
-        defer { isSearching = false }
         // Wait for typing to pause; a newer keystroke cancels this task.
         try? await Task.sleep(for: .milliseconds(300))
         guard !Task.isCancelled else { return }
         do {
             results = try await SubsonicClient.shared.search(query: text, artistCount: 12, albumCount: 16, songCount: 30)
+            searched = text
         } catch {
             Messages.shared.showFailure("search", error)
         }

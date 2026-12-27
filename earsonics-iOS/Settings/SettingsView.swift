@@ -1,6 +1,8 @@
 // earsonics-iOS/Settings/SettingsView.swift
 import SwiftUI
+#if os(iOS)
 import Intents
+#endif
 import StoreKit
 import EarsonicsCore
 
@@ -39,6 +41,12 @@ struct SettingsView: View {
 
                 SettingsCard(title: "Playback", subtitle: "Quality, transitions and volume",
                              summary: "\(quality.displayName) · Crossfade \(Int(appState.crossfadeDuration))s · \(player.normalizeVolume ? "Even volume" : "Volume as recorded")") {
+                    #if os(macOS)
+                    Picker("Quality", selection: $quality) {
+                        ForEach(StreamQuality.allCases) { Text($0.displayName).tag($0) }
+                    }
+                    .settingsPicker("Quality")
+                    #else
                     Picker("Quality on Wi-Fi", selection: $quality) {
                         ForEach(StreamQuality.allCases) { Text($0.displayName).tag($0) }
                     }
@@ -49,6 +57,7 @@ struct SettingsView: View {
                     }
                     .settingsPicker("Quality on mobile data")
                     note("Mobile data quality is also used in Low Data Mode. Songs already cached or downloaded play from this device instead.")
+                    #endif
                     Stepper("Crossfade: \(Int(appState.crossfadeDuration))s", value: $appState.crossfadeDuration, in: 0...12, step: 1)
                     Toggle("Normalise volume", isOn: $player.normalizeVolume)
                     if player.normalizeVolume {
@@ -114,11 +123,15 @@ struct SettingsView: View {
                         ForEach(StreamQuality.allCases) { Text($0.displayName).tag($0) }
                     }
                     .settingsPicker("Download quality")
+                    #if os(macOS)
+                    note("Changes apply to new downloads.")
+                    #else
                     Toggle("Download over mobile data", isOn: $downloadsOnCellular)
                         .onChange(of: downloadsOnCellular) {
                             if let server = appState.serverStore.activeServer { DownloadStore.shared.restartPending(server: server) }
                         }
                     note("Changes apply to new downloads. Without mobile data, downloads wait for Wi-Fi.")
+                    #endif
                     if let server = appState.serverStore.activeServer,
                        !DownloadStore.shared.index(for: server.id).entries.isEmpty {
                         Button("Remove All Downloads", role: .destructive) { confirmsRemoveDownloads = true }
@@ -150,7 +163,9 @@ struct SettingsView: View {
                     note("Cached music and artwork are downloaded again when needed.")
                 }
 
+                #if os(iOS)
                 SiriSettingsCard()
+                #endif
 
                 SettingsCard(title: "About", subtitle: "earsonics \(appVersion)", summary: nil) {
                     Button("Rate earsonics") { requestReview() }
@@ -281,7 +296,7 @@ struct ServerListView: View {
                                     .foregroundStyle(isActive ? AnyShapeStyle(.tint) : AnyShapeStyle(Palette.secondaryText))
                                 VStack(alignment: .leading) {
                                     Text(server.name).font(.headline)
-                                    Text("\(server.username) · \(isActive ? "In use" : "Tap to use")")
+                                    Text("\(server.username) · \(isActive ? "In use" : "\(Wording.tap) to use")")
                                         .font(.subheadline).foregroundStyle(Palette.secondaryText)
                                 }
                                 Spacer()
@@ -308,7 +323,11 @@ struct ServerListView: View {
                     .listRowBackground(Palette.card)
                 }
             } footer: {
+                #if os(macOS)
+                Text("Click a server to switch to it. Control-click to delete one.")
+                #else
                 Text("Tap a server to switch to it. Swipe left or touch and hold to delete one.")
+                #endif
             }
             Section {
                 Button("Add Server", systemImage: "plus.circle.fill") { isAdding = true }
@@ -387,7 +406,7 @@ struct ServerEditView: View {
             Section("Server") {
                 TextField("Name", text: $name)
                 TextField("Address", text: $url)
-                    .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .exactTextEntry(isURL: true)
                 if urlCheck == .unencryptedPublic {
                     Text("This connection isn’t encrypted. Use https:// if your server supports it.").font(.footnote).foregroundStyle(.orange)
                 } else if urlCheck == .blockedHTTPDomain {
@@ -396,7 +415,7 @@ struct ServerEditView: View {
             }
             Section("Account") {
                 TextField("Username", text: $username)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .exactTextEntry()
                 SecureField("Password", text: $password)
             }
             Section {
@@ -406,6 +425,7 @@ struct ServerEditView: View {
                 Button("Save") { save() }.disabled(!isValid)
             }
         }
+        .formStyle(.grouped)
         .navigationTitle(editing == nil ? "Add a server" : "Edit server")
         .toolbar {
             if !isFirstRun {
@@ -453,6 +473,7 @@ extension View {
     }
 }
 
+#if os(iOS)
 /// Siri: asks for permission once, then shows what to say.
 private struct SiriSettingsCard: View {
     @State private var status = INPreferences.siriAuthorizationStatus()
@@ -484,3 +505,4 @@ private struct SiriSettingsCard: View {
         }
     }
 }
+#endif

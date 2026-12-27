@@ -11,14 +11,14 @@ struct Artwork: View {
     var cornerRadius: CGFloat = 14
     var placeholderSymbol = "music.note"
     @Environment(\.displayScale) private var displayScale
-    @State private var image: UIImage?
+    @State private var image: PlatformImage?
 
     var body: some View {
         Rectangle()
             .fill(Palette.raised)
             .overlay {
                 if let image {
-                    Image(uiImage: image).resizable().scaledToFill()
+                    Image(platformImage: image).resizable().scaledToFill()
                 } else {
                     Image(systemName: placeholderSymbol)
                         .font(.title2)
@@ -38,11 +38,15 @@ struct Artwork: View {
         // A downloaded album's cover is on the device: no network needed.
         if let file = DownloadStore.shared.artworkFile(id: id, serverID: server.id) {
             let side = CGFloat(pixels)
-            let saved = await Task.detached(priority: .userInitiated) { () async -> UIImage? in
-                guard let full = UIImage(contentsOfFile: file.path), full.size.width > 0, full.size.height > 0 else { return nil }
+            let saved = await Task.detached(priority: .userInitiated) { () async -> PlatformImage? in
+                guard let full = PlatformImage(contentsOfFile: file.path), full.size.width > 0, full.size.height > 0 else { return nil }
+                #if os(macOS)
+                return full
+                #else
                 let scale = min(1, side / max(full.size.width, full.size.height))
                 return await full.byPreparingThumbnail(ofSize: CGSize(width: full.size.width * scale,
                                                                       height: full.size.height * scale)) ?? full
+                #endif
             }.value
             if let saved {
                 image = saved

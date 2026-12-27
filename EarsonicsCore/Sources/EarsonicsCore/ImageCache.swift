@@ -1,5 +1,5 @@
 // EarsonicsCore/ImageCache.swift
-import UIKit
+import Foundation
 import CryptoKit
 
 /// Shared cover-art cache. Artwork is keyed by the Subsonic cover-art id and
@@ -14,9 +14,9 @@ import CryptoKit
 public actor ImageCache {
     public static let shared = ImageCache()
 
-    private let memory = NSCache<NSString, UIImage>()
+    private let memory = NSCache<NSString, PlatformImage>()
     private let directory: URL
-    private var inFlight: [String: Task<UIImage?, Never>] = [:]
+    private var inFlight: [String: Task<PlatformImage?, Never>] = [:]
 
     /// Dedicated session so artwork downloads don't share a connection pool with
     /// API requests (which would let a burst of covers stall library calls, and
@@ -62,7 +62,7 @@ public actor ImageCache {
     /// server, so the cache is scoped by `serverID`. The caller builds `url`
     /// (on the main actor, where the API client lives); it's only used on a
     /// cache miss. Returns `nil` if the download fails.
-    public func image(for id: String, size: Int, serverID: UUID, url: URL) async -> UIImage? {
+    public func image(for id: String, size: Int, serverID: UUID, url: URL) async -> PlatformImage? {
         let key = "\(serverID.uuidString)-\(id)-\(size)"
 
         if !didTrimDisk {
@@ -78,10 +78,10 @@ public actor ImageCache {
         // 2. Coalesce concurrent requests for the same key
         if let existing = inFlight[key] { return await existing.value }
 
-        let task = Task<UIImage?, Never> { [directory] in
+        let task = Task<PlatformImage?, Never> { [directory] in
             // 3. Disk
             let fileURL = directory.appendingPathComponent(Self.filename(for: key))
-            if let data = try? Data(contentsOf: fileURL), let image = UIImage(data: data) {
+            if let data = try? Data(contentsOf: fileURL), let image = PlatformImage(data: data) {
                 try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: fileURL.path)
                 return image
             }
@@ -103,7 +103,7 @@ public actor ImageCache {
     /// connection, which is what "back out and reopen" achieved by hand. The
     /// retry keeps the default 60s timeout so artwork a slow server takes a
     /// while to produce arrives late rather than never.
-    private func fetchFromNetwork(_ url: URL, storingAt fileURL: URL) async -> UIImage? {
+    private func fetchFromNetwork(_ url: URL, storingAt fileURL: URL) async -> PlatformImage? {
         await acquireDownloadSlot()
         defer { releaseDownloadSlot() }
         do {
@@ -180,10 +180,10 @@ public actor ImageCache {
     /// Downloads and decodes one cover, persisting it to disk on success.
     /// Throws only for network-level failures (the caller's cue to retry on a
     /// fresh connection); an HTTP error or undecodable body returns nil.
-    private static func download(_ url: URL, with session: URLSession, storingAt fileURL: URL) async throws -> UIImage? {
+    private static func download(_ url: URL, with session: URLSession, storingAt fileURL: URL) async throws -> PlatformImage? {
         let (data, response) = try await session.data(from: url)
         if let http = response as? HTTPURLResponse, http.statusCode != 200 { return nil }
-        guard let image = UIImage(data: data) else { return nil }
+        guard let image = PlatformImage(data: data) else { return nil }
         try? data.write(to: fileURL, options: .atomic)
         return image
     }

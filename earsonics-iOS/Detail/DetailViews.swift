@@ -55,6 +55,8 @@ struct DetailHeader<Actions: View>: View {
                     NavigationLink(value: subtitle) {
                         Text(subtitleText).font(.headline)
                     }
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(.tint)
                 } else if let subtitleText {
                     Text(subtitleText).font(.headline).foregroundStyle(.tint)
                 }
@@ -163,7 +165,7 @@ struct AlbumDetailView: View {
             }
         }
         .navigationTitle(shown?.name ?? "")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlinePageTitle()
         .toolbar {
             Menu("More", systemImage: "ellipsis") {
                 if let shown { AlbumMenu(album: shown) }
@@ -248,7 +250,7 @@ struct ArtistDetailView: View {
         }
         .appBackground()
         .navigationTitle(shown?.name ?? "")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlinePageTitle()
         .task(id: artistID) { await load() }
     }
 
@@ -322,7 +324,7 @@ struct PlaylistDetailView: View {
             }
         }
         .navigationTitle(loaded?.name ?? playlist.name)
-        .navigationBarTitleDisplayMode(.inline)
+        .inlinePageTitle()
         .toolbar {
             Menu("More", systemImage: "ellipsis") {
                 PlaylistEditMenu(isRenaming: $isRenaming, confirmsDelete: $confirmsDelete)
@@ -377,7 +379,7 @@ struct GenreDetailView: View {
         }
         .appBackground()
         .navigationTitle(genre.value)
-        .navigationBarTitleDisplayMode(.inline)
+        .inlinePageTitle()
         .task(id: genre.value) {
             do {
                 albums = try await SubsonicClient.shared.getAlbumsByGenre(genre: genre.value)
