@@ -45,8 +45,6 @@ private struct MainTabs: View {
     @State private var settingsPath = NavigationPath()
     @State private var showsNowPlaying = false
     @State private var cardHeight: CGFloat = 0
-    @State private var continueOffer: AudioPlayerService.ContinueOffer?
-    @Environment(\.scenePhase) private var scenePhase
     @State private var searchQuery = ""
     @Namespace private var nowPlayingZoom
 
@@ -141,35 +139,7 @@ private struct MainTabs: View {
         .onOpenURL { url in
             if let link = ShelfLink(url: url) { open(link) }
         }
-        // Back in the app and not playing: offer what another device was
-        // playing, if it's newer (see `AudioPlayerService.continueOffer`).
-        // Also checks each minute while open and idle, since the app may
-        // never leave the foreground.
-        .task(id: scenePhase) {
-            guard scenePhase == .active else { return }
-            try? await Task.sleep(for: .seconds(1.5))   // let a launch restore finish first
-            while !Task.isCancelled {
-                if continueOffer == nil, let offer = await player.continueOffer() {
-                    withAnimation(.snappy) { continueOffer = offer }
-                }
-                try? await Task.sleep(for: .seconds(60))
-            }
-        }
-        .overlay(alignment: .top) {
-            if let offer = continueOffer {
-                ContinueBanner(offer: offer) {
-                    player.accept(offer)
-                    withAnimation(.snappy) { continueOffer = nil }
-                } dismiss: {
-                    withAnimation(.snappy) { continueOffer = nil }
-                }
-                .padding(.top, 8)
-                .transition(.move(edge: .top).combined(with: .opacity))
-            }
-        }
-        .onChange(of: player.isPlaying) { _, playing in
-            if playing { withAnimation(.snappy) { continueOffer = nil } }
-        }
+        .offersToContinue()
         // Picks up downloads left unfinished when the app was last closed.
         .task(id: appState.activeServerID) {
             if let server = appState.serverStore.activeServer { await DownloadStore.shared.resumePending(server: server) }
@@ -278,28 +248,6 @@ struct MiniPlayer: View {
             .accessibilityAction(named: "Open Now Playing", open)
             // Touch and hold for the rest: favourite, playlists, shuffle, repeat.
             .contextMenu { NowPlayingMenu(song: song) }
-        }
-    }
-}
-
-/// The app-wide message (an action's outcome, or why it failed).
-private struct MessageBanner: View {
-    /// Tells the UI tests which banner they see (the app's own stays in the
-    /// element tree, hidden, while Now Playing covers it).
-    var identifier = "message"
-    private let messages = Messages.shared
-
-    var body: some View {
-        if let banner = messages.banner {
-            Text(banner)
-                .font(.subheadline.weight(.medium))
-                .padding(.horizontal, 18)
-                .padding(.vertical, 12)
-                .glassEffect()
-                .padding(.top, 8)
-                .transition(.move(edge: .top).combined(with: .opacity))
-                .allowsHitTesting(false)
-                .accessibilityIdentifier(identifier)
         }
     }
 }

@@ -1,7 +1,6 @@
 // earsonics-iOS/Theme/Theme.swift
 import SwiftUI
 import EarsonicsCore
-import UIKit
 
 extension View {
     /// A rounded card on the background.
@@ -36,6 +35,8 @@ struct SectionHeader: View {
                 NavigationLink(value: seeAll) {
                     Text("See all").font(.subheadline.weight(.semibold))
                 }
+                .buttonStyle(.borderless)
+                .foregroundStyle(.tint)
             }
         }
         .accessibilityElement(children: .combine)

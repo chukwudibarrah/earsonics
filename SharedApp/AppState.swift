@@ -1,6 +1,9 @@
 // ViewModels/AppState.swift
 import SwiftUI
 import AVFoundation
+#if os(macOS)
+import AppKit
+#endif
 import Observation
 import EarsonicsCore
 
@@ -87,6 +90,15 @@ final class AppState {
 
     private func observeAppLifecycle() {
         let center = NotificationCenter.default
+        #if os(macOS)
+        // The app may be quit from behind other windows, so save when it
+        // stops being the front app as well as when it quits.
+        for name in [NSApplication.didResignActiveNotification, NSApplication.willTerminateNotification] {
+            notificationTokens.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.player.saveQueueNow() }
+            })
+        }
+        #else
         notificationTokens.append(center.addObserver(
             forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -106,10 +118,13 @@ final class AppState {
             // Allow the screen saver if audio is interrupted.
             MainActor.assumeIsolated { UIApplication.shared.isIdleTimerDisabled = false }
         })
+        #endif
     }
 
     private func updateIdleTimer(isPlaying: Bool) {
+        #if !os(macOS)
         UIApplication.shared.isIdleTimerDisabled = preventScreenSaver && isPlaying
+        #endif
     }
 
     func syncActiveServer() {
@@ -122,7 +137,9 @@ final class AppState {
                 LibraryStore.shared.reset()
             }
             isConnected = false
+            #if !os(macOS)
             ShelfPublisher.shared.clear()
+            #endif
             return
         }
         api.server = server
@@ -136,8 +153,10 @@ final class AppState {
         // At launch, and when switching to another server: bring back its
         // saved queue (as the user's "On launch" setting says).
         Task { await player.restoreSavedQueue() }
+        #if !os(macOS)
         // The Top Shelf and widgets show this server's albums.
         ShelfPublisher.shared.refresh()
+        #endif
     }
 
     func testConnection(server: Server) async {

@@ -36,7 +36,7 @@ struct PlayerCard: View {
                     .font(.body.weight(.semibold))
                     .frame(width: 36, height: 36)
                     .background(Palette.raised, in: Circle())
-                    .buttonStyle(.plain)
+                    .symbolButton(size: 36)
             }
             HStack {
                 Button("Shuffle", systemImage: "shuffle") { player.toggleShuffle() }
@@ -56,13 +56,17 @@ struct PlayerCard: View {
                     .accessibilityValue(player.repeatMode == .off ? "Off" : player.repeatMode == .all ? "All" : "One")
             }
             .labelStyle(.iconOnly)
-            .buttonStyle(.plain)
+            .symbolButton()
             .font(.title3)
             .padding(.horizontal, 6)
             Scrubber()
+            #if os(macOS)
+            VolumeSlider()
+            #endif
         }
         .padding(18)
         .frame(width: 430)
+        .blocksClicksBehind()
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("playerCard")
@@ -80,13 +84,14 @@ struct PlayerCard: View {
                     .font(.body.weight(.semibold))
             }
             .labelStyle(.iconOnly)
-            .buttonStyle(.plain)
+            .symbolButton()
             .font(.title3)
         }
         .padding(.vertical, 10)
         .padding(.leading, 10)
         .padding(.trailing, 18)
         .frame(width: 400)
+        .blocksClicksBehind()
         .glassEffect(.regular, in: Capsule())
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("playerCard")
@@ -120,6 +125,6 @@ struct PlayerCard: View {
         .frame(width: size, height: size)
         .background(.tint, in: Circle())
         .contentTransition(.symbolEffect(.replace))
-        .buttonStyle(.plain)
+        .symbolButton(size: size)
     }
 }

@@ -1,8 +1,7 @@
 // SharedApp/SharedTheme.swift
 import SwiftUI
-import UIKit
 
-// The look shared by the iPhone/iPad and Apple TV apps: the screen
+// The look shared by the apps: the screen
 // background, icon tiles and count pills, on the midnight palette (in
 // SharedShelf/ThemeChoices.swift, shared with the widgets). Each app adds its own
 // sizes and controls on top.
@@ -11,6 +10,15 @@ extension View {
     /// The screen background: a soft glow at the top fading into the base
     /// colour. Only the background reaches under the bars.
     func appBackground() -> some View {
+        #if os(macOS)
+        // A page here is only as wide as what's on it, and so would this be.
+        frame(maxWidth: .infinity, maxHeight: .infinity).glowBackground()
+        #else
+        glowBackground()
+        #endif
+    }
+
+    private func glowBackground() -> some View {
         background {
             LinearGradient(colors: [Palette.backgroundGlow, Palette.background],
                            startPoint: .top, endPoint: .init(x: 0.5, y: 0.45))

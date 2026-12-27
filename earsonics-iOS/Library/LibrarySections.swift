@@ -128,9 +128,9 @@ private struct EmptyFavourites: View {
 
     private var hint: String {
         switch kind {
-        case .songs: "Tap the heart in Now Playing, or touch and hold a song, to add it here."
-        case .albums: "Tap the heart on an album’s page to add it here."
-        case .artists: "Tap the heart on an artist’s page to add them here."
+        case .songs: "\(Wording.tap) the heart in Now Playing, or \(Wording.hold) a song, to add it here."
+        case .albums: "\(Wording.tap) the heart on an album’s page to add it here."
+        case .artists: "\(Wording.tap) the heart on an artist’s page to add them here."
         }
     }
 

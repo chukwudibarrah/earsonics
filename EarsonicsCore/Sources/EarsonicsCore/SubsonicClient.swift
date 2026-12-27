@@ -13,6 +13,8 @@ public final class SubsonicClient {
     /// (see `QueueRestore.shouldOffer`). Apple TV keeps the original name.
     #if os(tvOS)
     public nonisolated static let clientName = "earsonics"
+    #elseif os(macOS)
+    public nonisolated static let clientName = "earsonics-Mac"
     #else
     public nonisolated static let clientName = "earsonics-iOS"
     #endif
@@ -22,6 +24,7 @@ public final class SubsonicClient {
         switch name {
         case "earsonics":     return "your Apple TV"
         case "earsonics-iOS": return "your iPhone or iPad"
+        case "earsonics-Mac": return "your Mac"
         case let other?:      return other
         case nil:             return "another app"
         }
@@ -413,6 +416,8 @@ public final class SubsonicClient {
         public let changed: Date?
         /// Client name of the app that saved it (its `c` parameter).
         public let changedBy: String?
+        /// What that device was doing, if it runs earsonics.
+        public var note: QueueSaveNote?
     }
 
     /// Without `formPost`, the queue travels in the URL, which proxies in front
@@ -440,11 +445,24 @@ public final class SubsonicClient {
             currentIndex: min(max(index, 0), songs.count - 1),
             position: Double(body.position ?? 0) / 1000,
             changed: body.changed.flatMap(Self.parseTimestamp),
-            changedBy: body.changedBy)
+            changedBy: body.changedBy,
+            note: QueueSaveNote(milliseconds: body.position ?? 0, savedBy: body.changedBy))
+    }
+
+    /// What the same account's other earsonics devices are playing, one entry
+    /// per device and song. Nil if the server doesn't say: this device, which
+    /// is playing, isn't on its list either.
+    func otherPlayers(server srv: Server) async throws -> Set<OtherPlayer>? {
+        let entries = try await fetch(endpoint: "getNowPlaying.view", server: srv, hedged: false).nowPlaying?.entry ?? []
+        let mine = entries.filter { $0.username?.lowercased() == srv.username.lowercased() }
+        guard mine.contains(where: { $0.playerName == Self.clientName }) else { return nil }
+        return Set(mine.filter { $0.playerName != Self.clientName && QueueSaveNote.isOurs($0.playerName) }
+            .map { OtherPlayer(client: $0.playerName ?? "", songID: $0.id) })
     }
 
     /// Saves the queue on the server. An empty list clears it.
-    public func savePlayQueue(songIDs: [String], currentIndex: Int, position: Double, server srv: Server) async throws {
+    public func savePlayQueue(songIDs: [String], currentIndex: Int, position: Double, note: QueueSaveNote? = nil,
+                              server srv: Server) async throws {
         let extensions = await openSubsonicExtensions(server: srv)
         let post = extensions.contains("formPost")
         let byIndex = extensions.contains("indexBasedQueue")
@@ -463,7 +481,7 @@ public final class SubsonicClient {
         if !ids.isEmpty {
             params.append(byIndex ? URLQueryItem(name: "currentIndex", value: String(index))
                                   : URLQueryItem(name: "current", value: ids[index]))
-            params.append(URLQueryItem(name: "position", value: String(Int64(max(position, 0) * 1000))))
+            params.append(URLQueryItem(name: "position", value: String(QueueSaveNote.milliseconds(for: position, note: note))))
         }
         _ = try await fetch(endpoint: byIndex ? "savePlayQueueByIndex.view" : "savePlayQueue.view",
                             params: params, server: srv, hedged: false, post: post)
@@ -703,6 +721,7 @@ public nonisolated struct SubsonicResponseBody: Decodable, Sendable {
     // Play queue
     public let playQueue: RemotePlayQueueBody?
     public let playQueueByIndex: RemotePlayQueueBody?
+    public let nowPlaying: NowPlayingBody?
 
     // OpenSubsonic
     public let openSubsonicExtensions: [OpenSubsonicExtension]?
@@ -717,6 +736,16 @@ public nonisolated struct RemotePlayQueueBody: Decodable, Sendable {
     public let changed: String?
     public let changedBy: String?
     public let entry: [Song]?
+}
+
+/// `getNowPlaying`: what each of the server's players is playing.
+public nonisolated struct NowPlayingBody: Decodable, Sendable {
+    public let entry: [Entry]?
+    public nonisolated struct Entry: Decodable, Sendable {
+        public let id: String
+        public let username: String?
+        public let playerName: String?
+    }
 }
 
 public nonisolated struct SongListWrapper: Decodable, Sendable {

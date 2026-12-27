@@ -1,6 +1,10 @@
 // SharedShelf/ThemeChoices.swift
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#else
+import AppKit
+#endif
 
 // The app's look, shared with the widgets (which follow the user's choices;
 // see `WidgetTheme`): the appearance and accent choices, and the midnight
@@ -78,13 +82,25 @@ nonisolated extension Color {
         // SwiftUI can resolve colours on its own render thread, and a
         // main-actor closure there fails Swift's isolation check and crashes
         // the app (seen on tvOS 27.2 when playing or changing servers).
+        #if canImport(UIKit)
         self.init(uiColor: UIColor { @Sendable traits in
             UIColor(rgb: traits.userInterfaceStyle == .dark ? dark : light)
         })
+        #else
+        self.init(nsColor: NSColor(name: nil) { @Sendable appearance in
+            NSColor(rgb: appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light)
+        })
+        #endif
     }
 }
 
-private nonisolated extension UIColor {
+#if canImport(UIKit)
+private typealias SystemColor = UIColor
+#else
+private typealias SystemColor = NSColor
+#endif
+
+private nonisolated extension SystemColor {
     /// `nonisolated`: called from the colour provider above, on any thread.
     nonisolated convenience init(rgb: UInt32) {
         self.init(red: CGFloat((rgb >> 16) & 0xFF) / 255, green: CGFloat((rgb >> 8) & 0xFF) / 255,

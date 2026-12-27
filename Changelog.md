@@ -1,3 +1,14 @@
+## 3.0: earsonics for Mac (unreleased)
+
+- **A native Mac app**, with the iPad app's layout: your library in the sidebar, the same pages beside it, and the player in the corner. It streams, caches and downloads music, and has its own Settings window.
+- **Menus and shortcuts.** Space plays and pauses, Command with the left and right arrows changes song, Option-Command with them skips ten seconds, and Command with up and down changes the volume. Command-1 to Command-8 open the pages, Command-F searches and Shift-Command-N shows Now Playing. The Controls menu also has shuffle, repeat, the sleep timer and favourites.
+- **Music keeps playing with the window closed.** The media keys work, and any page in the View menu brings the window back.
+- **The queue with a mouse:** drag songs to reorder them, or Control-click one to play it next or remove it.
+- **Its own volume,** with a mute button, in the player card and Now Playing. Option-Command-Down mutes. AirPlay is in Now Playing.
+- **Handoff between iPhone, iPad and Mac:** carry on with the same queue, song and moment. The device you came from now pauses.
+- **"Continue from…" picks up where the song is now,** on every device. It used to go back to where the song was when the other device last saved it, often the start, and both devices then played. Now the other one pauses within about ten seconds (up to a minute on mobile data, and it needs version 3.0 too).
+- **iPhone, iPad and Mac: search no longer says "No Results" for a moment** before it has finished looking.
+
 ## 2.6: Edit the queue on Apple TV, edit playlists on iPhone and iPad
 
 - **Apple TV: edit the queue.** Hold Select on a song in the queue for Play next, Move and Remove from queue. Move picks the song up: Up and Down carry it, Select puts it down, and Back returns it to where it was.

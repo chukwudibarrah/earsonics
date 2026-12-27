@@ -2,7 +2,7 @@
 import AVFoundation
 import MediaPlayer
 import Combine
-import UIKit
+import Foundation
 import os
 
 // MARK: - Playback Transition State
@@ -190,7 +190,7 @@ public final class AudioPlayerService: NSObject {
                 print("Audio session error: \(error)")
             }
         }
-        #else
+        #elseif os(iOS)
         // iPhone/iPad: a long-form music player, so audio keeps playing when
         // the phone locks or is set to silent, and AirPlay 2 treats it as
         // music. Only the category is set here: activating the session at
@@ -275,8 +275,21 @@ public final class AudioPlayerService: NSObject {
     /// Whether the user wants music playing — set by play/pause and track
     /// loads, and unaffected by the system pausing the player during an
     /// interruption (which `isPlaying` would reflect).
-    public private(set) var intendsToPlay = false
+    public private(set) var intendsToPlay = false {
+        didSet {
+            guard intendsToPlay != oldValue else { return }
+            playingSince = intendsToPlay ? .now : nil
+            // So other devices know it's playing (see `QueueSaveNote`).
+            // Pausing saves for itself.
+            if intendsToPlay { scheduleQueueSave() }
+        }
+    }
 
+    #if os(macOS)
+    /// The Mac has no audio session: other apps' sound mixes with the music,
+    /// so nothing interrupts it.
+    private func setupAudioSessionObservers() {}
+    #else
     private func setupAudioSessionObservers() {
         let center = NotificationCenter.default
         let session = AVAudioSession.sharedInstance()
@@ -337,6 +350,7 @@ public final class AudioPlayerService: NSObject {
             return nil
         }
     }
+    #endif
 
     /// AVPlayer pauses itself when an interruption begins; this decides
     /// whether to resume when it ends: only if music was playing beforehand
@@ -359,7 +373,9 @@ public final class AudioPlayerService: NSObject {
             // Reactivate the session (which can block) off the main thread,
             // then resume.
             Task.detached(priority: .userInitiated) { [weak self] in
+                #if !os(macOS)
                 try? AVAudioSession.sharedInstance().setActive(true)
+                #endif
                 await self?.play()
             }
         }
@@ -458,11 +474,47 @@ public final class AudioPlayerService: NSObject {
     /// version could only turn songs down, so quiet songs stayed quiet, and
     /// untagged songs (most of a typical library) played at full volume.
     private func getTargetVolume(for song: Song?) -> Float {
-        guard normalizeVolume, let song else { return 1.0 }
+        guard normalizeVolume, let song else { return Float(outputVolume) }
         let measured = server.flatMap { LoudnessStore.shared.measurement(songId: song.id, serverID: $0.id) }
         let gain = VolumeNormalisation.gain(for: song, mode: .current, measured: measured)
-        return VolumeNormalisation.volume(forGain: gain.dB)
+        return VolumeNormalisation.volume(forGain: gain.dB) * Float(outputVolume)
     }
+
+    /// The app's own volume, 0 to 1 (the Mac app's slider; the other devices
+    /// only have the system's). Every song's level is scaled by it.
+    public var outputVolume: Double = (UserDefaults.standard.object(forKey: "playerVolume") == nil
+        ? 1 : min(max(UserDefaults.standard.double(forKey: "playerVolume"), 0), 1)) {
+        didSet {
+            guard outputVolume != oldValue else { return }
+            UserDefaults.standard.set(outputVolume, forKey: "playerVolume")
+            if outputVolume == 0 { volumeBeforeMute = oldValue }
+            if transitionState == .crossfading {
+                // The fade's next step uses these. Halfway through it, the
+                // queue has already moved on to the incoming song.
+                let hasMoved = hasUpdatedMetadataDuringFade
+                let previous = playQueue.previousIndex.map { playQueue.entries[$0].song }
+                fadeOutVolume = getTargetVolume(for: hasMoved ? previous : currentSong)
+                fadeInVolume = getTargetVolume(for: hasMoved ? currentSong : playQueue.next?.song)
+            } else {
+                volumeRamp?.cancel()
+                activeDeck.volume = getTargetVolume(for: currentSong)
+            }
+        }
+    }
+
+    /// What to go back to after muting.
+    @ObservationIgnored private var volumeBeforeMute = 1.0
+
+    /// Silences the app, or puts its volume back.
+    public func toggleMute() {
+        // Slid down to nothing rather than muted: back to something that can
+        // be heard.
+        outputVolume = outputVolume > 0 ? 0 : volumeBeforeMute < 0.05 ? 0.3 : volumeBeforeMute
+    }
+
+    /// The player that's sounding now, for the Mac's AirPlay picker, which
+    /// routes one player. It changes from song to song.
+    public var playingDeck: AVPlayer { activeDeck }
 
     /// Applies the current normalisation settings to the playing song now,
     /// rather than from the next song (Settings calls this on a change).
@@ -749,6 +801,7 @@ public final class AudioPlayerService: NSObject {
                 lastPositionSave = CACurrentMediaTime()
                 scheduleQueueSave(after: .zero)
             }
+            stopIfTakenOverWhenDue()
             currentTime = time
             prepareNextSongIfDue(at: time)
             if let dur = songDuration(of: item) {
@@ -1262,10 +1315,17 @@ public final class AudioPlayerService: NSObject {
         guard PlaybackPreferences.syncQueueWithServer else { return }
         let ids = playQueue.songs.map(\.id)
         let index = playQueue.currentIndex
+        let note: QueueSaveNote? = !intendsToPlay ? nil : claimedUntil.map { $0 > .now } == true ? .claimed : .playing
+        let isActiveServer = srv.id == server?.id
         Task {
+            // Another device may have carried on with this queue: saving over
+            // its copy would hide that.
+            if note == .playing, isActiveServer, await stopIfTakenOver() { return }
             do {
-                try await SubsonicClient.shared.savePlayQueue(songIDs: ids, currentIndex: index,
-                                                              position: position, server: srv)
+                // Paused while checking: say so.
+                try await SubsonicClient.shared.savePlayQueue(songIDs: ids, currentIndex: index, position: position,
+                                                              note: intendsToPlay || !isActiveServer ? note : nil,
+                                                              server: srv)
             } catch {
                 Self.log.error("Couldn't save the play queue to the server: \(error.localizedDescription, privacy: .public)")
             }
@@ -1382,7 +1442,7 @@ public final class AudioPlayerService: NSObject {
     /// app comes back and isn't playing.
     public struct ContinueOffer: Identifiable, Sendable {
         public let id: Date
-        public let snapshot: QueueSnapshot
+        let remote: SubsonicClient.RemotePlayQueue
         public let song: Song
         /// e.g. "your Apple TV".
         public let deviceName: String
@@ -1415,17 +1475,100 @@ public final class AudioPlayerService: NSObject {
                                        alreadyOffered: offeredRemoteChange),
               let changed = remote.changed, remote.songs.indices.contains(remote.currentIndex) else { return nil }
         offeredRemoteChange = changed
-        let snapshot = QueueSnapshot(
-            queue: PlayQueue(entries: remote.songs.map { QueueEntry(song: $0) }, currentIndex: remote.currentIndex,
-                             repeatMode: repeatMode, context: .mix),
-            position: remote.position, savedAt: changed)
-        return ContinueOffer(id: changed, snapshot: snapshot, song: remote.songs[remote.currentIndex],
+        return ContinueOffer(id: changed, remote: remote, song: remote.songs[remote.currentIndex],
                              deviceName: SubsonicClient.deviceName(forClient: remote.changedBy))
     }
 
-    /// Plays the other device's queue from where it was.
+    /// Carries on with the other device's queue from where it has got to, and
+    /// has that device stop.
     public func accept(_ offer: ContinueOffer) {
-        replaceAndPlay(offer.snapshot)
+        let srv = server
+        Task {
+            // It may have moved on since the offer was made: another song, or
+            // paused. Not worth a long wait, though.
+            var remote = offer.remote
+            if let srv, let latest = await latestQueue(on: srv, within: .seconds(2)),
+               latest.changedBy == remote.changedBy, latest.songs.indices.contains(latest.currentIndex) {
+                remote = latest
+            }
+            // Something else was started, or the server switched, meanwhile.
+            guard !intendsToPlay, server?.id == srv?.id else { return }
+            replaceAndPlay(QueueSnapshot(
+                queue: PlayQueue(entries: remote.songs.map { QueueEntry(song: $0) }, currentIndex: remote.currentIndex,
+                                 repeatMode: repeatMode, context: .mix),
+                position: remote.position(at: .now), savedAt: .now))
+            claimPlayback()
+        }
+    }
+
+    private func latestQueue(on srv: Server, within limit: Duration) async -> SubsonicClient.RemotePlayQueue? {
+        await withTaskGroup(of: SubsonicClient.RemotePlayQueue?.self) { group in
+            group.addTask { try? await SubsonicClient.shared.getPlayQueue(server: srv) }
+            group.addTask {
+                try? await Task.sleep(for: limit)
+                return nil
+            }
+            defer { group.cancelAll() }
+            return await group.next() ?? nil
+        }
+    }
+
+    // MARK: Being taken over
+
+    /// When this device last started playing.
+    @ObservationIgnored private var playingSince: Date?
+    /// Until when saves say this device took over from another.
+    @ObservationIgnored private var claimedUntil: Date?
+    @ObservationIgnored private var takeoverWatch = TakeoverWatch()
+    @ObservationIgnored private var lastTakeoverCheck: CFTimeInterval = 0
+    private static let takeoverCheckInterval: CFTimeInterval = 10
+
+    /// Tells the device this queue came from that it carries on here. Kept up
+    /// for a minute: the other device looks every so often, and an edit here
+    /// would otherwise save over the message.
+    private func claimPlayback() {
+        claimedUntil = .now + 60
+        scheduleQueueSave(after: .zero)
+    }
+
+    /// While playing, looks every few seconds for another device having
+    /// carried on. On mobile data only when saving, once a minute.
+    private func stopIfTakenOverWhenDue() {
+        guard isPlaying, PlaybackPreferences.syncQueueWithServer, !NetworkMonitor.shared.isCostly,
+              CACurrentMediaTime() - lastTakeoverCheck > Self.takeoverCheckInterval else { return }
+        lastTakeoverCheck = CACurrentMediaTime()
+        Task { await stopIfTakenOver() }
+    }
+
+    /// Stops if another device has carried on with this queue ("Continue
+    /// from…"). True if it has.
+    @discardableResult
+    private func stopIfTakenOver() async -> Bool {
+        guard intendsToPlay, let srv = server, let songID = currentSong?.id else { return false }
+        lastTakeoverCheck = CACurrentMediaTime()
+        let client = SubsonicClient.shared
+        let others = try? await client.otherPlayers(server: srv)
+        guard takeoverWatch.shouldFetchQueue(others: others, songID: songID, queueLength: playQueue.songs.count,
+                                             isCostly: NetworkMonitor.shared.isCostly, now: .now),
+              let remote = try? await client.getPlayQueue(server: srv),
+              intendsToPlay, server?.id == srv.id, let playingSince, let song = currentSong,
+              remote.takesOver(songID: song.id, playingSince: playingSince) else { return false }
+        stopForOtherDevice(named: SubsonicClient.deviceName(forClient: remote.changedBy))
+        return true
+    }
+
+    /// Another device carries on with this one's music. Doesn't save to the
+    /// server: the queue there is the other device's now.
+    public func stopForOtherDevice(named device: String) {
+        guard intendsToPlay || isPlaying else { return }
+        if transitionState != .idle { settleTransition() }
+        pause()
+        queueSaveTask?.cancel()
+        if let server {
+            LocalQueueStore.save(QueueSnapshot(queue: playQueue, position: currentPosition, savedAt: .now),
+                                 serverID: server.id)
+        }
+        Messages.shared.show("Now playing on \(device)")
     }
 
     /// Picks up what another device handed off (see `HandoffState`), on the
@@ -1449,6 +1592,7 @@ public final class AudioPlayerService: NSObject {
         }
         guard let queue, server?.id == srv.id else { return false }
         replaceAndPlay(QueueSnapshot(queue: queue, position: state.position(at: .now), savedAt: .now))
+        claimPlayback()
         return true
     }
 
@@ -1702,6 +1846,9 @@ public final class AudioPlayerService: NSObject {
             artworkLoadingID = nil
             nowPlayingArtwork = nil
             MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+            #if os(macOS)
+            MPNowPlayingInfoCenter.default().playbackState = .stopped
+            #endif
             return
         }
         // The deck's clock where possible (`currentTime` lags by up to a
@@ -1730,6 +1877,11 @@ public final class AudioPlayerService: NSObject {
             info[MPMediaItemPropertyArtwork] = art.artwork
         }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        #if os(macOS)
+        // With no audio session to go by, macOS sends the media keys only to
+        // an app that says whether it's playing.
+        MPNowPlayingInfoCenter.default().playbackState = isPlaying ? .playing : .paused
+        #endif
         loadNowPlayingArtworkIfNeeded(for: song)
     }
 
@@ -1761,7 +1913,7 @@ public final class AudioPlayerService: NSObject {
     /// Built outside the main actor on purpose: the system calls the request
     /// handler on its own queue, and a handler inheriting main-actor isolation
     /// would trap there.
-    public nonisolated static func makeArtwork(_ image: UIImage) -> MPMediaItemArtwork {
+    public nonisolated static func makeArtwork(_ image: PlatformImage) -> MPMediaItemArtwork {
         MPMediaItemArtwork(boundsSize: image.size) { _ in image }
     }
 }

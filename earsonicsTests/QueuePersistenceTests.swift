@@ -263,6 +263,7 @@ struct ContinueFromAnotherDeviceTests {
     @Test func devicesHaveNames() {
         #expect(SubsonicClient.deviceName(forClient: "earsonics") == "your Apple TV")
         #expect(SubsonicClient.deviceName(forClient: "earsonics-iOS") == "your iPhone or iPad")
+        #expect(SubsonicClient.deviceName(forClient: "earsonics-Mac") == "your Mac")
         #expect(SubsonicClient.deviceName(forClient: "Feishin") == "Feishin")
     }
 }

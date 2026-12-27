@@ -14,6 +14,7 @@
 		8156F93130D4065F00469824 /* WidgetsExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 8156F92230D4065D00469824 /* WidgetsExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		E5C0E5C0E5C0E5C0E5C00003 /* EarsonicsCore in Frameworks */ = {isa = PBXBuildFile; productRef = E5C0E5C0E5C0E5C0E5C00002 /* EarsonicsCore */; };
 		E5C0E5C0E5C0E5C0E5C00012 /* EarsonicsCore in Frameworks */ = {isa = PBXBuildFile; productRef = E5C0E5C0E5C0E5C0E5C00011 /* EarsonicsCore */; };
+		E5C0E5C0E5C0E5C0E5C0010C /* EarsonicsCore in Frameworks */ = {isa = PBXBuildFile; productRef = E5C0E5C0E5C0E5C0E5C0010B /* EarsonicsCore */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -91,6 +92,7 @@
 		830BB9082FA618AE00613C0D /* earsonicsUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = earsonicsUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A331345730AEB37900D4DA41 /* earsonics-iOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "earsonics-iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		A33134DD30AEB45900D4DA41 /* earsonics-iOSUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "earsonics-iOSUITests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
+		E5C0E5C0E5C0E5C0E5C00101 /* earsonics Dev.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "earsonics Dev.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -121,6 +123,37 @@
 				Info.plist,
 			);
 			target = 830BB8F02FA618AC00613C0D /* earsonics */;
+		};
+		E5C0E5C0E5C0E5C0E5C00103 /* Exceptions for "earsonics-iOS" folder in "earsonics-Mac" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Assets.xcassets,
+				CarPlay/CarPlaySceneDelegate.swift,
+				ContentView.swift,
+				EarsonicsPhoneApp.swift,
+				Info.plist,
+				Intents/PlaybackIntents.swift,
+				NowPlaying/NowPlayingPublisher.swift,
+				Widgets/WidgetThemePublisher.swift,
+			);
+			target = E5C0E5C0E5C0E5C0E5C00100 /* earsonics-Mac */;
+		};
+		E5C0E5C0E5C0E5C0E5C00104 /* Exceptions for "earsonics-Mac" folder in "earsonics-Mac" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = E5C0E5C0E5C0E5C0E5C00100 /* earsonics-Mac */;
+		};
+		E5C0E5C0E5C0E5C0E5C0010D /* Exceptions for "SharedApp" folder in "earsonics-Mac" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				ShelfPublisher.swift,
+				SiriAI.swift,
+				SiriMediaHandler.swift,
+				SiriPlayback.swift,
+			);
+			target = E5C0E5C0E5C0E5C0E5C00100 /* earsonics-Mac */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -163,6 +196,7 @@
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				A331364F30AEB6B000D4DA41 /* Exceptions for "earsonics-iOS" folder in "earsonics-iOS" target */,
+				E5C0E5C0E5C0E5C0E5C00103 /* Exceptions for "earsonics-iOS" folder in "earsonics-Mac" target */,
 			);
 			path = "earsonics-iOS";
 			sourceTree = "<group>";
@@ -174,12 +208,23 @@
 		};
 		E5C0E5C0E5C0E5C0E5C00010 /* SharedApp */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				E5C0E5C0E5C0E5C0E5C0010D /* Exceptions for "SharedApp" folder in "earsonics-Mac" target */,
+			);
 			path = SharedApp;
 			sourceTree = "<group>";
 		};
 		E5C0E5C0E5C0E5C0E5C00040 /* SharedShelf */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = SharedShelf;
+			sourceTree = "<group>";
+		};
+		E5C0E5C0E5C0E5C0E5C00102 /* earsonics-Mac */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				E5C0E5C0E5C0E5C0E5C00104 /* Exceptions for "earsonics-Mac" folder in "earsonics-Mac" target */,
+			);
+			path = "earsonics-Mac";
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -239,6 +284,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E5C0E5C0E5C0E5C0E5C00106 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E5C0E5C0E5C0E5C0E5C0010C /* EarsonicsCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -262,6 +315,7 @@
 				A331345830AEB37900D4DA41 /* earsonics-iOS */,
 				E5C0E5C0E5C0E5C0E5C00010 /* SharedApp */,
 				E5C0E5C0E5C0E5C0E5C00040 /* SharedShelf */,
+				E5C0E5C0E5C0E5C0E5C00102 /* earsonics-Mac */,
 				A33134DE30AEB45900D4DA41 /* earsonics-iOSUITests */,
 				8156F91230D4065C00469824 /* TopShelf */,
 				8156F92730D4065D00469824 /* Widgets */,
@@ -280,6 +334,7 @@
 				A33134DD30AEB45900D4DA41 /* earsonics-iOSUITests.xctest */,
 				8156F90E30D4065C00469824 /* TopShelf.appex */,
 				8156F92230D4065D00469824 /* WidgetsExtension.appex */,
+				E5C0E5C0E5C0E5C0E5C00101 /* earsonics Dev.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -456,6 +511,32 @@
 			productReference = A33134DD30AEB45900D4DA41 /* earsonics-iOSUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		E5C0E5C0E5C0E5C0E5C00100 /* earsonics-Mac */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E5C0E5C0E5C0E5C0E5C00108 /* Build configuration list for PBXNativeTarget "earsonics-Mac" */;
+			buildPhases = (
+				E5C0E5C0E5C0E5C0E5C00105 /* Sources */,
+				E5C0E5C0E5C0E5C0E5C00106 /* Frameworks */,
+				E5C0E5C0E5C0E5C0E5C00107 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A331345830AEB37900D4DA41 /* earsonics-iOS */,
+				E5C0E5C0E5C0E5C0E5C00010 /* SharedApp */,
+				E5C0E5C0E5C0E5C0E5C00040 /* SharedShelf */,
+				E5C0E5C0E5C0E5C0E5C00102 /* earsonics-Mac */,
+			);
+			name = "earsonics-Mac";
+			packageProductDependencies = (
+				E5C0E5C0E5C0E5C0E5C0010B /* EarsonicsCore */,
+			);
+			productName = "earsonics-Mac";
+			productReference = E5C0E5C0E5C0E5C0E5C00101 /* earsonics Dev.app */;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -489,6 +570,9 @@
 					A33134DC30AEB45900D4DA41 = {
 						CreatedOnToolsVersion = 27.2;
 					};
+					E5C0E5C0E5C0E5C0E5C00100 = {
+						CreatedOnToolsVersion = 27.3;
+					};
 				};
 			};
 			buildConfigurationList = 830BB8EC2FA618AC00613C0D /* Build configuration list for PBXProject "earsonics" */;
@@ -515,6 +599,7 @@
 				A33134DC30AEB45900D4DA41 /* earsonics-iOSUITests */,
 				8156F90D30D4065C00469824 /* TopShelf */,
 				8156F92130D4065D00469824 /* WidgetsExtension */,
+				E5C0E5C0E5C0E5C0E5C00100 /* earsonics-Mac */,
 			);
 		};
 /* End PBXProject section */
@@ -569,6 +654,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E5C0E5C0E5C0E5C0E5C00107 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -615,6 +707,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		A33134D930AEB45900D4DA41 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E5C0E5C0E5C0E5C0E5C00105 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -1209,6 +1308,78 @@
 			};
 			name = Release;
 		};
+		E5C0E5C0E5C0E5C0E5C00109 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "earsonics-Mac/earsonics-Mac.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = F777FR4486;
+				EARSONICS_BUNDLE_SUFFIX_Debug = .dev;
+				EARSONICS_NAME_SUFFIX_Debug = " Dev";
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "earsonics-Mac/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "earsonics$(EARSONICS_NAME_SUFFIX_$(CONFIGURATION))";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "earsonics connects to your music server, which may be on your home network (for example a NAS or computer running Navidrome).";
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 26.4;
+				MARKETING_VERSION = 3.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.wonderworks.earsonics$(EARSONICS_BUNDLE_SUFFIX_$(CONFIGURATION))";
+				PRODUCT_MODULE_NAME = earsonics_Mac;
+				PRODUCT_NAME = "earsonics$(EARSONICS_NAME_SUFFIX_$(CONFIGURATION))";
+				SDKROOT = macosx;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		E5C0E5C0E5C0E5C0E5C0010A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "earsonics-Mac/earsonics-Mac.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = F777FR4486;
+				EARSONICS_BUNDLE_SUFFIX_Debug = .dev;
+				EARSONICS_NAME_SUFFIX_Debug = " Dev";
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "earsonics-Mac/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "earsonics$(EARSONICS_NAME_SUFFIX_$(CONFIGURATION))";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "earsonics connects to your music server, which may be on your home network (for example a NAS or computer running Navidrome).";
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 26.4;
+				MARKETING_VERSION = 3.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.wonderworks.earsonics$(EARSONICS_BUNDLE_SUFFIX_$(CONFIGURATION))";
+				PRODUCT_MODULE_NAME = earsonics_Mac;
+				PRODUCT_NAME = "earsonics$(EARSONICS_NAME_SUFFIX_$(CONFIGURATION))";
+				SDKROOT = macosx;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1284,6 +1455,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		E5C0E5C0E5C0E5C0E5C00108 /* Build configuration list for PBXNativeTarget "earsonics-Mac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E5C0E5C0E5C0E5C0E5C00109 /* Debug */,
+				E5C0E5C0E5C0E5C0E5C0010A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -1299,6 +1479,10 @@
 			productName = EarsonicsCore;
 		};
 		E5C0E5C0E5C0E5C0E5C00011 /* EarsonicsCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = EarsonicsCore;
+		};
+		E5C0E5C0E5C0E5C0E5C0010B /* EarsonicsCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = EarsonicsCore;
 		};
