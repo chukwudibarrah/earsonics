@@ -181,6 +181,22 @@ final class SettingsNavigationUITests: RemoteTestCase {
         XCTAssertTrue(focused.label.hasPrefix("Report a problem"), "didn't return to the row; focused: \(focused.label)")
     }
 
+    /// The end of About says who, and what, makes the app.
+    func testAboutSaysHowTheAppIsMade() {
+        app.launchArguments = ["-queueLaunchBehaviour", "startFresh", "-syncQueueWithServer", "NO"]
+        launchToHome()
+        selectTabFromRoot("Settings")
+
+        let claude = app.staticTexts["Claude, Anthropic’s AI model"]
+        for _ in 0..<35 where !(claude.exists && claude.isHittable) { press(.down, pause: 0.3) }
+        XCTAssertTrue(claude.exists, "About doesn't say how earsonics is made")
+        for _ in 0..<3 { press(.down, pause: 0.4) }
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "about"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     /// From the focused Quality row: opens its choices, picks `name`, and
     /// waits to be back on the row.
     private func choose(_ name: String, file: StaticString = #filePath, line: UInt = #line) {

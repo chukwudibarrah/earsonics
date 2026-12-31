@@ -95,6 +95,10 @@ In `SharedApp/` (app state and theme for every app, and Siri for all but the Mac
 
 Tests: `earsonicsTests` (Swift Testing; offline, plus a few read-only requests to the public Navidrome demo) and `earsonicsUITests` (drive the Siri Remote against the demo).
 
+## Built with AI
+
+Most of earsonics' code, tests and documentation is written by [Claude](https://claude.com/claude-code), Anthropic's AI model. [Chukwudi Barrah](https://github.com/chukwudibarrah) decides what goes in, tries it on real devices and releases it. There is no AI model inside the app, and it sends nothing to Anthropic. More in [`about.md`](about.md#how-its-built).
+
 ## Roadmap
 
 What's planned next is listed in the [`Roadmap.md`](Roadmap.md).

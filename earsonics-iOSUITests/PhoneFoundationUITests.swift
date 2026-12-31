@@ -104,6 +104,15 @@ final class PhoneFoundationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Copied"].waitForExistence(timeout: 3), "Copy didn't say so")
         app.buttons["Close"].tap()
         XCTAssertTrue(report.waitForNonExistence(timeout: 5), "the report didn't close")
+
+        // The end of the same card says who, and what, makes the app.
+        let madeBy = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'written by Claude'")).firstMatch
+        XCTAssertTrue(madeBy.waitForExistence(timeout: 5), "About doesn't say how earsonics is made")
+        app.swipeUp()
+        let aboutShot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        aboutShot.name = "about"
+        aboutShot.lifetime = .keepAlways
+        add(aboutShot)
     }
 
     /// A list that plays as a mix (Library › Songs) knows it's what's

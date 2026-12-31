@@ -1,6 +1,7 @@
 ## 3.1 (unreleased)
 
 - **Report a Problem,** in Settings › About on every device (and the Mac's Help menu). It starts an email with the app version, device, server software, playback settings and the last errors, so a fault can be found without guessing. You see all of it first, and nothing is sent until you send the email. On Apple TV it's a QR code to scan with your phone. Your server's address, your username and password, and what you play are never in it.
+- **How earsonics is made** is now in Settings › About, the README and the about page: Claude, Anthropic's AI model, writes most of the code, and Chukwudi Barrah plans, tests and releases it. There's no AI model inside the app.
 
 ## 3.0: earsonics for Mac (unreleased)
 

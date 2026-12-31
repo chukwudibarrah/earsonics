@@ -255,6 +255,10 @@ struct SettingsView: View {
                         .focusable()
                     HStack { Text("Platform"); Spacer(); Text("Apple TV").foregroundColor(.secondary) }
                         .focusable()
+                    HStack { Text("Made by"); Spacer(); Text("Chukwudi Barrah").foregroundColor(.secondary) }
+                        .focusable()
+                    HStack { Text("Most code written by"); Spacer(); Text("Claude, Anthropic’s AI model").foregroundColor(.secondary) }
+                        .focusable()
                 }
                 .padding(.vertical, 20)
             }

@@ -179,6 +179,11 @@ struct SettingsView: View {
                     Link("Buy Me a Coffee", destination: URL(string: "https://buymeacoffee.com/cbarrah")!)
                     Link("Privacy Policy", destination: URL(string: "https://github.com/chukwudibarrah/earsonics/blob/main/privacy-policy.md")!)
                     Link("Source Code on GitHub", destination: URL(string: "https://github.com/chukwudibarrah/earsonics")!)
+                    Link("How earsonics Is Built", destination: URL(string: "https://github.com/chukwudibarrah/earsonics/blob/main/about.md#how-its-built")!)
+                    Text("Planned, tested and released by Chukwudi Barrah. Most of the code is written by Claude, Anthropic’s AI model.")
+                        .font(.footnote)
+                        .foregroundStyle(Palette.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .padding()
