@@ -1,6 +1,6 @@
 # earsonics privacy policy
 
-Last updated: 27 December 2026
+Last updated: 31 December 2026
 
 ## Overview
 
@@ -54,7 +54,7 @@ earsonics talks directly to the server address you enter, and to nothing else. I
 
 - **Sign-in details.** Your username, and a one-time token made from your password and a random value. Your password itself is never sent.
 - **Library requests.** Requests to browse and search your library (artists, albums, songs, playlists, favourites, genres and lyrics), and to stream or download audio and cover art.
-- **Changes you make.** Starring and un-starring, and creating, renaming, editing or deleting playlists.
+- **Changes you make.** Starring and un-starring, rating songs (from version 3.1), and creating, renaming, editing or deleting playlists.
 - **Listening activity, sent as scrobbles:**
   - When a song starts, earsonics tells your server what's playing.
   - Once you've listened to half a song (or four minutes, if that comes first), it records the song as played.

@@ -117,6 +117,9 @@ struct NowPlayingView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(song.title).font(.title2.bold()).lineLimit(1)
                     Text(song.artist ?? "").font(.title3).foregroundStyle(.secondary).lineLimit(1)
+                    StarRating(song: song)
+                        // The first star lines up with the title.
+                        .padding(.leading, -6)
                 }
                 Spacer(minLength: 12)
                 HStack(spacing: 18) {

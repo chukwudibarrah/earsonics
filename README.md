@@ -27,9 +27,10 @@
 - Scrobbling with the usual rules (half the track or four minutes), and the Siri Remote's play/pause button from anywhere
 - Siri on Apple TV, iPhone and iPad (Siri AI too, on iPhone and iPad with iOS 27): "Play Blue Lines by Massive Attack in earsonics", a playlist by name, or "Play my favourites in earsonics"
 - Handoff between iPhone, iPad and Mac, and Home Screen widgets in the app's colours on iPhone and iPad
-- On the Mac: a Controls menu with keyboard shortcuts, media keys, AirPlay, its own volume, and music that keeps playing with the window closed
+- On the Mac: a Controls menu with keyboard shortcuts, media keys, AirPlay, its own volume, and music that keeps playing with the window closed. From version 3.1, a mini player that floats over other apps, and controls in the menu bar
 - Edit the queue: play next, move and remove songs (on Apple TV, hold Select on a song)
 - Star/unstar and playlist management (create, rename, delete, add and remove songs) synced back to your server
+- Rate songs from one to five stars, and save the queue as a playlist, both on your server (from version 3.1)
 - Selectable stream quality — original (lossless) or server-transcoded MP3 at 320/192 kbps
 - On-device caching of played songs and cover art, with a configurable size cap and one-tap clearing
 - Report a Problem in Settings: starts an email with recent errors and settings, which you see first (from version 3.1). No crash-reporting service
@@ -94,6 +95,10 @@ In `SharedApp/` (app state and theme for every app, and Siri for all but the Mac
 - **`SiriMediaHandler.swift`** — finds and plays what Siri is asked for. Apple TV doesn't support App Shortcuts, so there every request comes this way. Siri can only be tried on a real device; debug builds record each request in `Library/Caches/siri-requests.log`.
 
 Tests: `earsonicsTests` (Swift Testing; offline, plus a few read-only requests to the public Navidrome demo) and `earsonicsUITests` (drive the Siri Remote against the demo).
+
+## Built with AI
+
+Most of earsonics' code, tests and documentation is written by [Claude](https://claude.com/claude-code), Anthropic's AI model. [Chukwudi Barrah](https://github.com/chukwudibarrah) decides what goes in, tries it on real devices and releases it. There is no AI model inside the app, and it sends nothing to Anthropic. More in [`about.md`](about.md#how-its-built).
 
 ## Roadmap
 

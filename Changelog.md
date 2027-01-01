@@ -1,6 +1,13 @@
 ## 3.1 (unreleased)
 
+- **Rate songs from one to five stars,** on every device. On iPhone, iPad and Mac the stars are in Now Playing (press the last filled one again to take the rating away) and in each song's menu; the Mac's Controls menu has them too. On Apple TV, choose Rate from Now Playing's More, or hold Select on a song. Ratings are saved to your server, so other Subsonic apps see them, and rated songs show their stars in lists.
+- **Save the queue as a playlist,** from the top of the queue on every device. It keeps every song in the queue, including ones already played, and suggests a name with the date.
+- **Mac: a mini player** that floats over your other apps, on every desktop, in place of the main window. Shift-Command-M, or the View menu, switches between them.
+- **Mac: earsonics in the menu bar,** with what's playing, the controls and the volume. Turn it on in Settings › Mini Player and Menu Bar, or in the View menu.
+- **Mac: the app always opens with its window.** If it was closed when you quit, it could stay closed the next time.
+- **Apple TV: Queue and More can always be reached in Now Playing.** When a song had no lyrics, pressing Down from the play controls could go nowhere.
 - **Report a Problem,** in Settings › About on every device (and the Mac's Help menu). It starts an email with the app version, device, server software, playback settings and the last errors, so a fault can be found without guessing. You see all of it first, and nothing is sent until you send the email. On Apple TV it's a QR code to scan with your phone. Your server's address, your username and password, and what you play are never in it.
+- **How earsonics is made** is now in Settings › About, the README and the about page: Claude, Anthropic's AI model, writes most of the code, and Chukwudi Barrah plans, tests and releases it. There's no AI model inside the app.
 
 ## 3.0: earsonics for Mac (unreleased)
 

@@ -18,6 +18,7 @@ struct QueueView: View {
     /// Where focus goes when the row that had it is removed. Without it,
     /// focus would jump to the song that's playing.
     @State private var landing: UUID?
+    @State private var asksToSave = false
 
     // A plain header rather than a NavigationStack toolbar: this screen is an
     // overlay, not a navigation destination, and a stack here would be nested
@@ -46,6 +47,12 @@ struct QueueView: View {
                 }
                 .padding(.leading, 30)
                 Spacer()
+
+                Button { asksToSave = true } label: {
+                    Label("Save as playlist", systemImage: "square.and.arrow.down")
+                }
+                .buttonStyle(AccentIconButtonStyle())
+                .savesQueue(isPresented: $asksToSave)
 
                 Button {
                     // Stops playback too — emptying the array alone left the

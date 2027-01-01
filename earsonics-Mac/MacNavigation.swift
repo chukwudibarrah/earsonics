@@ -16,8 +16,11 @@ final class MacNavigation {
     var showsNowPlaying = false
     var searchQuery = ""
     var isSearchFocused = false
-    /// Brings the window back if it was closed. Set by the window itself:
-    /// only a view can ask SwiftUI for it.
+    /// The main window and the mini player take each other's place.
+    var isWindowOpen = false
+    var isMiniPlayerOpen = false
+    /// Brings the window back if it was closed. Set by the app:
+    /// only SwiftUI's side can ask for it.
     @ObservationIgnored var openWindow: () -> Void = {}
     /// Each page keeps its own place while another one is open.
     private var paths: [MacPage: [Route]] = [:]

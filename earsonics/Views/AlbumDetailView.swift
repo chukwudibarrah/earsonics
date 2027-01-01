@@ -228,6 +228,8 @@ struct SongRow: View {
         LibraryStore.shared.isStarred(.song, id: song.id, fetched: song.starred)
     }
 
+    private var rating: Int { LibraryStore.shared.rating(of: song) }
+
     /// For a mix page (Tracks, Favourites), its name: see `PlaySource`.
     var source: String? = nil
     /// Queues at most this many songs from this one (Tracks, the whole
@@ -308,6 +310,12 @@ struct SongRow: View {
 
             // Vertical trailing alignment: heart button + duration in fixed width containers
             HStack(spacing: 20) {
+                if rating > 0 {
+                    Label("\(rating)", systemImage: "star.fill")
+                        .font(.caption2.monospacedDigit())
+                        .accessibilityLabel(Rating.title(rating))
+                }
+
                 Image(systemName: isStarred ? "heart.fill" : "heart")
                     .foregroundColor(isStarred ? .red : .primary.opacity(0.8))
                     .font(.callout)
@@ -329,6 +337,11 @@ struct SongRow: View {
             Task { await LibraryStore.shared.toggleStar(.song, id: song.id, isStarred: isStarred) }
         } label: {
             Label(isStarred ? "Unstar" : "Star", systemImage: isStarred ? "heart.slash" : "heart")
+        }
+        Menu {
+            RatingChoices(song: song)
+        } label: {
+            Label("Rate", systemImage: "star")
         }
         Button {
             appState.player.addToQueueNext(song)

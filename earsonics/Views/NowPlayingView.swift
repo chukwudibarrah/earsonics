@@ -21,6 +21,7 @@ struct NowPlayingView: View {
     @State private var showSleepTimer = false
     @State private var showAddToPlaylist = false
     @State private var showMore = false
+    @State private var showRating = false
     @State private var newPlaylistName = ""
 
     var body: some View {
@@ -104,6 +105,7 @@ struct NowPlayingView: View {
         // Radio, and going to the song's album or artist (see `TVNavigator`).
         .confirmationDialog(player.currentSong?.title ?? "", isPresented: $showMore, titleVisibility: .visible) {
             if let song = player.currentSong {
+                Button("Rate") { showRating = true }
                 Button("Start radio") { Task { await player.startRadio(from: song) } }
                 if song.albumId != nil {
                     Button("Go to album") { Task { await TVNavigator.shared.goToAlbum(of: song) } }
@@ -111,6 +113,13 @@ struct NowPlayingView: View {
                 if song.artistId != nil {
                     Button("Go to artist") { Task { await TVNavigator.shared.goToArtist(of: song) } }
                 }
+            }
+        }
+        .confirmationDialog("Rate this song", isPresented: $showRating, titleVisibility: .visible) {
+            if let song = player.currentSong { RatingChoices(song: song) }
+        } message: {
+            if let song = player.currentSong {
+                Text("\(song.title): \(Rating.title(LibraryStore.shared.rating(of: song)).lowercased())")
             }
         }
         .confirmationDialog("Add to playlist", isPresented: $showAddToPlaylist, titleVisibility: .visible) {
@@ -166,6 +175,14 @@ struct NowPlayingView: View {
                                 .font(.title2).foregroundColor(.secondary)
                             Text(song.album ?? "")
                                 .font(.headline).foregroundColor(.secondary)
+                            let rating = LibraryStore.shared.rating(of: song)
+                            if rating > 0 {
+                                Text(Rating.stars(rating))
+                                    .font(.headline)
+                                    .foregroundColor(appState.accentColor)
+                                    .accessibilityLabel(Rating.title(rating))
+                                    .accessibilityIdentifier("nowPlaying.rating")
+                            }
                         }
                     }
                     Spacer()
@@ -253,6 +270,9 @@ struct NowPlayingView: View {
                         showMore = true
                     }
                 }
+                // Down reaches this row from any control above, even one
+                // right over Lyrics when the song has none.
+                .focusSection()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

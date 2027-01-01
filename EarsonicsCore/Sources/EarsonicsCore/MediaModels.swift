@@ -46,6 +46,8 @@ public nonisolated struct Song: Identifiable, Codable, Hashable, Sendable {
     public let path: String?
     public let replayGain: ReplayGainData?
     public var starred: Date?
+    /// The user's stars, 1 to 5. Missing (or 0) when they haven't rated it.
+    public var userRating: Int?
 
     public var durationFormatted: String {
         guard let d = duration else { return "--:--" }

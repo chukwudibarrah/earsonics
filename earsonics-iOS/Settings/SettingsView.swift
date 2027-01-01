@@ -33,6 +33,7 @@ struct SettingsView: View {
     @Environment(\.requestReview) private var requestReview
     #if os(macOS)
     @Environment(\.openWindow) private var openWindow
+    @AppStorage(MenuBarPlayer.settingKey) private var showsInMenuBar = false
     #else
     @State private var problemReport: ProblemReport?
     #endif
@@ -170,6 +171,13 @@ struct SettingsView: View {
 
                 #if os(iOS)
                 SiriSettingsCard()
+                #else
+                SettingsCard(title: "Mini Player and Menu Bar", subtitle: "Control the music from other apps",
+                             summary: showsInMenuBar ? "In the menu bar" : "Not in the menu bar") {
+                    Toggle("Show earsonics in the menu bar", isOn: $showsInMenuBar)
+                    Button("Open Mini Player") { openWindow(id: "mini") }
+                    note("The mini player floats over your other apps in place of the main window. Shift-Command-M switches between them.")
+                }
                 #endif
 
                 SettingsCard(title: "About", subtitle: "earsonics \(appVersion)", summary: nil) {
@@ -179,6 +187,11 @@ struct SettingsView: View {
                     Link("Buy Me a Coffee", destination: URL(string: "https://buymeacoffee.com/cbarrah")!)
                     Link("Privacy Policy", destination: URL(string: "https://github.com/chukwudibarrah/earsonics/blob/main/privacy-policy.md")!)
                     Link("Source Code on GitHub", destination: URL(string: "https://github.com/chukwudibarrah/earsonics")!)
+                    Link("How earsonics Is Built", destination: URL(string: "https://github.com/chukwudibarrah/earsonics/blob/main/about.md#how-its-built")!)
+                    Text("Planned, tested and released by Chukwudi Barrah. Most of the code is written by Claude, Anthropic’s AI model.")
+                        .font(.footnote)
+                        .foregroundStyle(Palette.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .padding()

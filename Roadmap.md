@@ -11,6 +11,9 @@ Planned for upcoming versions. Order and contents may change; suggestions are we
 ### 3.1
 
 - Report a Problem in Settings: an email with the last errors and the app's settings, which you see before you send it. No crash-reporting service.
+- Star ratings for songs, saved to your server.
+- Save the queue as a playlist.
+- On the Mac, a mini player that floats over other apps, and controls in the menu bar.
 
 ### Later
 

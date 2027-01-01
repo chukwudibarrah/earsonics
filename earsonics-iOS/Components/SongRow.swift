@@ -56,6 +56,7 @@ struct SongRow: View {
                     Text(song.artist ?? "").font(.subheadline).foregroundStyle(Palette.secondaryText).lineLimit(1)
                 }
                 Spacer(minLength: 8)
+                RatingBadge(song: song)
                 SongDownloadBadge(songId: song.id)
                 Text(song.durationFormatted)
                     .font(.subheadline.monospacedDigit())
@@ -67,6 +68,7 @@ struct SongRow: View {
         .buttonStyle(.plain)
         .contextMenu { SongMenu(song: song, onRemove: onRemove) }
         .accessibilityLabel("\(song.title), \(song.artist ?? ""), \(song.durationFormatted)")
+        .accessibilityValue(LibraryStore.shared.rating(of: song) > 0 ? Rating.title(LibraryStore.shared.rating(of: song)) : "")
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
     }
 }
@@ -85,6 +87,7 @@ struct SongMenu: View {
         Button(isStarred ? "Remove from Favourites" : "Add to Favourites", systemImage: isStarred ? "heart.slash" : "heart") {
             Task { await LibraryStore.shared.toggleStar(.song, id: song.id, isStarred: isStarred) }
         }
+        RatingMenu(song: song)
         AddToPlaylistMenu(songIDs: [song.id])
         SongDownloadMenuItem(song: song)
         Divider()

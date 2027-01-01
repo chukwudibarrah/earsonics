@@ -33,6 +33,12 @@ public final class LibraryStore {
     /// Stars changed this session, which win over what an older copy says.
     private var starChanges: [StarKey: Bool] = [:]
 
+    /// Ratings changed this session, by song, the same way.
+    private var ratingChanges: [String: Int] = [:]
+    /// The last rating on its way to the server. Each waits for the one
+    /// before, so the last star tapped is the one that's kept.
+    @ObservationIgnored private var ratingSave: Task<Void, Never>?
+
     // MARK: Playlists
 
     /// Loads the playlists if they haven't been loaded for the active server
@@ -150,6 +156,7 @@ public final class LibraryStore {
         playlists = []
         playlistsServerID = nil
         starChanges = [:]
+        ratingChanges = [:]
     }
 
     // MARK: Stars
@@ -185,5 +192,51 @@ public final class LibraryStore {
         } catch {
             Messages.shared.showFailure(isStarred ? "remove it from Favourites" : "add it to Favourites", error)
         }
+    }
+
+    // MARK: Ratings
+
+    /// A song's stars, 0 (not rated) to 5.
+    public func rating(of song: Song) -> Int {
+        min(max(ratingChanges[song.id] ?? song.userRating ?? 0, 0), 5)
+    }
+
+    /// Rates a song on the server (0 takes the rating away). Shows at once,
+    /// and goes back to what it was if the server refuses.
+    public func setRating(_ rating: Int, for song: Song) async {
+        let server = SubsonicClient.shared.server
+        let before = self.rating(of: song)
+        guard rating != before, (0...5).contains(rating) else { return }
+        ratingChanges[song.id] = rating
+        let previous = ratingSave
+        let save = Task {
+            await previous?.value
+            do {
+                try await SubsonicClient.shared.setRating(songId: song.id, rating: rating, server: server)
+                Messages.shared.showConfirmation(rating == 0 ? "Rating removed" : "Rated \(Rating.title(rating).lowercased())")
+            } catch {
+                if ratingChanges[song.id] == rating { ratingChanges[song.id] = before }
+                Messages.shared.showFailure("rate “\(song.title)”", error)
+            }
+        }
+        ratingSave = save
+        await save.value
+    }
+}
+
+/// How ratings are written.
+public enum Rating {
+    /// "4 Stars", or "No Rating" for 0.
+    public static func title(_ rating: Int) -> String {
+        switch rating {
+        case ..<1: "No Rating"
+        case 1:    "1 Star"
+        default:   "\(rating) Stars"
+        }
+    }
+
+    /// "★★★★☆"
+    public static func stars(_ rating: Int) -> String {
+        String(repeating: "★", count: rating) + String(repeating: "☆", count: 5 - rating)
     }
 }
