@@ -14,7 +14,7 @@ struct Scrubber: View {
     @State private var settle: Task<Void, Never>?
 
     var body: some View {
-        let total = max(player.duration, 1)
+        let total = max(player.duration, 1)   // a slider needs a range, even with nothing playing
         let current = dragValue ?? player.currentTime
         VStack(spacing: 4) {
             Slider(value: Binding(get: { min(current, total) }, set: drag), in: 0...total) { editing in
@@ -22,11 +22,11 @@ struct Scrubber: View {
             }
             .accessibilityLabel("Position")
             .accessibilityIdentifier(identifier)
-            .accessibilityValue("\(Self.time(current)) of \(Self.time(total))")
+            .accessibilityValue("\(Self.time(current)) of \(Self.time(player.duration))")
             HStack {
                 Text(Self.time(current))
                 Spacer()
-                Text("-" + Self.time(max(total - current, 0)))
+                Text("-" + Self.time(max(player.duration - current, 0)))
             }
             .font(.caption.monospacedDigit())
             .foregroundStyle(.secondary)
@@ -186,6 +186,7 @@ struct NowPlayingMenu: View {
         Button(isStarred ? "Remove from Favourites" : "Add to Favourites", systemImage: isStarred ? "heart.slash" : "heart") {
             Task { await LibraryStore.shared.toggleStar(.song, id: song.id, isStarred: isStarred) }
         }
+        RatingMenu(song: song)
         AddToPlaylistMenu(songIDs: [song.id])
         SongDownloadMenuItem(song: song)
         Divider()

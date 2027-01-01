@@ -32,6 +32,7 @@ struct MacCommands: Commands {
 /// View menu: the pages, Now Playing and Back.
 private struct MacGoCommands: View {
     @Environment(\.openWindow) private var openWindow
+    @AppStorage(MenuBarPlayer.settingKey) private var showsInMenuBar = false
     private let navigation = MacNavigation.shared
     private let player = AudioPlayerService.shared
 
@@ -45,6 +46,11 @@ private struct MacGoCommands: View {
         }
             .keyboardShortcut("n", modifiers: [.command, .shift])
             .disabled(player.currentSong == nil)
+        Button(navigation.isMiniPlayerOpen ? "Show Main Window" : "Mini Player") {
+            openWindow(id: navigation.isMiniPlayerOpen ? "main" : "mini")
+        }
+            .keyboardShortcut("m", modifiers: [.command, .shift])
+        Toggle("Show in Menu Bar", isOn: $showsInMenuBar)
         Divider()
         Button("Home") { show(.home) }.keyboardShortcut("1")
         ForEach(Array(Self.sections.enumerated()), id: \.element) { index, section in
@@ -108,6 +114,7 @@ private struct MacControlsCommands: View {
                 Task { await LibraryStore.shared.toggleStar(.song, id: song.id, isStarred: isStarred) }
             }
             .keyboardShortcut("l")
+            RatingMenu(song: song)
             AddToPlaylistMenu(songIDs: [song.id])
             Button("Start Radio") { Task { await player.startRadio(from: song) } }
             Button("Go to Album") {

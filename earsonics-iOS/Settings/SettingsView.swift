@@ -33,6 +33,7 @@ struct SettingsView: View {
     @Environment(\.requestReview) private var requestReview
     #if os(macOS)
     @Environment(\.openWindow) private var openWindow
+    @AppStorage(MenuBarPlayer.settingKey) private var showsInMenuBar = false
     #else
     @State private var problemReport: ProblemReport?
     #endif
@@ -170,6 +171,13 @@ struct SettingsView: View {
 
                 #if os(iOS)
                 SiriSettingsCard()
+                #else
+                SettingsCard(title: "Mini Player and Menu Bar", subtitle: "Control the music from other apps",
+                             summary: showsInMenuBar ? "In the menu bar" : "Not in the menu bar") {
+                    Toggle("Show earsonics in the menu bar", isOn: $showsInMenuBar)
+                    Button("Open Mini Player") { openWindow(id: "mini") }
+                    note("The mini player floats over your other apps in place of the main window. Shift-Command-M switches between them.")
+                }
                 #endif
 
                 SettingsCard(title: "About", subtitle: "earsonics \(appVersion)", summary: nil) {

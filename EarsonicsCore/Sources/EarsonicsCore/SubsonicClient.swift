@@ -378,6 +378,15 @@ public final class SubsonicClient {
         _ = try await fetch(endpoint: "unstar.view", params: params, server: srv, hedged: false)
     }
 
+    // MARK: - Rating
+    /// 1 to 5 stars; 0 takes the rating away.
+    public func setRating(songId: String, rating: Int, server srv: Server? = nil) async throws {
+        _ = try await fetch(endpoint: "setRating.view",
+                            params: [URLQueryItem(name: "id", value: songId),
+                                     URLQueryItem(name: "rating", value: "\(rating)")],
+                            server: srv, hedged: false)
+    }
+
     // MARK: - Scrobble
     /// `submission: false` reports "now playing"; `true` records a play.
     /// `time` is when the play started (the server records the play then).

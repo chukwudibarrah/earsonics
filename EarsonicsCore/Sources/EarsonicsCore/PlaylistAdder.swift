@@ -73,17 +73,38 @@ public final class PlaylistAdder {
         Task { await commit(includeDuplicates ? add.songIDs : add.newSongIDs, to: add.playlist) }
     }
 
+    /// The most songs sent at once. They travel in the request's address,
+    /// which servers and the proxies in front of them only take up to about
+    /// 8,000 characters.
+    nonisolated static let batchSize = 150
+
+    nonisolated static func batches(_ songIDs: [String]) -> [[String]] {
+        stride(from: 0, to: songIDs.count, by: batchSize).map { Array(songIDs[$0..<min($0 + batchSize, songIDs.count)]) }
+    }
+
     /// Creates a playlist containing `songIDs` and reports the outcome.
     public func create(name: String, songIDs: [String]) async -> Playlist? {
+        let server = SubsonicClient.shared.server
+        let batches = Self.batches(songIDs)
+        let playlist: Playlist
         do {
-            let playlist = try await SubsonicClient.shared.createPlaylist(name: name, songIds: songIDs)
-            showBanner("Created “\(name)”")
-            await LibraryStore.shared.loadPlaylists(force: true)
-            return playlist
+            playlist = try await SubsonicClient.shared.createPlaylist(name: name, songIds: batches.first ?? [], server: server)
         } catch {
             showBanner("Couldn’t create “\(name)”. \(error.localizedDescription)")
             return nil
         }
+        var added = batches.first?.count ?? 0
+        do {
+            for batch in batches.dropFirst() {
+                try await SubsonicClient.shared.updatePlaylist(id: playlist.id, songIdsToAdd: batch, server: server)
+                added += batch.count
+            }
+            showBanner("Created “\(name)”")
+        } catch {
+            showBanner("Only the first \(added) of \(songIDs.count) songs were added to “\(name)”. \(error.localizedDescription)")
+        }
+        await LibraryStore.shared.loadPlaylists(force: true)
+        return playlist
     }
 
     private func commit(_ songIDs: [String], to playlist: Playlist) async {

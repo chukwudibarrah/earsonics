@@ -7,7 +7,7 @@ import EarsonicsCore
 struct MacContentView: View {
     @Environment(AppState.self) private var appState
     @AppStorage(AppearanceChoice.key) private var appearance = AppearanceChoice.defaultValue
-    @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismissWindow) private var dismissWindow
 
     var body: some View {
         Group {
@@ -25,7 +25,13 @@ struct MacContentView: View {
         .environment(\.appAccent, appState.accentColor)
         .preferredColorScheme(appearance.colorScheme)
         .overlay(alignment: .top) { MessageBanner() }
-        .onAppear { MacNavigation.shared.openWindow = { openWindow(id: "main") } }
+        .onAppear {
+            MacNavigation.shared.isWindowOpen = true
+            // Only if it's open: closing a window that has never been opened
+            // creates it, and the mini player then closed this one at launch.
+            if MacNavigation.shared.isMiniPlayerOpen { dismissWindow(id: "mini") }
+        }
+        .onDisappear { MacNavigation.shared.isWindowOpen = false }
     }
 }
 

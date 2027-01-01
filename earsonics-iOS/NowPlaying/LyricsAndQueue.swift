@@ -97,6 +97,7 @@ struct QueuePanel: View {
     @State private var editMode = EditMode.inactive
     #endif
     @State private var confirmsClear = false
+    @State private var asksToSave = false
 
     var body: some View {
         let entries = player.playQueue.entries
@@ -144,6 +145,8 @@ struct QueuePanel: View {
                     HStack {
                         Text(upNext.isEmpty ? "Nothing up next" : "Up Next")
                         Spacer()
+                        Button("Save…") { asksToSave = true }
+                            .accessibilityLabel("Save Queue as Playlist")
                         if !upNext.isEmpty {
                             Button("Clear") { confirmsClear = true }
                             #if os(iOS)
@@ -171,6 +174,7 @@ struct QueuePanel: View {
             } message: {
                 Text("The song that’s playing keeps going.")
             }
+            .savesQueue(isPresented: $asksToSave)
         }
     }
 

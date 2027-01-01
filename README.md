@@ -27,9 +27,10 @@
 - Scrobbling with the usual rules (half the track or four minutes), and the Siri Remote's play/pause button from anywhere
 - Siri on Apple TV, iPhone and iPad (Siri AI too, on iPhone and iPad with iOS 27): "Play Blue Lines by Massive Attack in earsonics", a playlist by name, or "Play my favourites in earsonics"
 - Handoff between iPhone, iPad and Mac, and Home Screen widgets in the app's colours on iPhone and iPad
-- On the Mac: a Controls menu with keyboard shortcuts, media keys, AirPlay, its own volume, and music that keeps playing with the window closed
+- On the Mac: a Controls menu with keyboard shortcuts, media keys, AirPlay, its own volume, and music that keeps playing with the window closed. From version 3.1, a mini player that floats over other apps, and controls in the menu bar
 - Edit the queue: play next, move and remove songs (on Apple TV, hold Select on a song)
 - Star/unstar and playlist management (create, rename, delete, add and remove songs) synced back to your server
+- Rate songs from one to five stars, and save the queue as a playlist, both on your server (from version 3.1)
 - Selectable stream quality — original (lossless) or server-transcoded MP3 at 320/192 kbps
 - On-device caching of played songs and cover art, with a configurable size cap and one-tap clearing
 - Report a Problem in Settings: starts an email with recent errors and settings, which you see first (from version 3.1). No crash-reporting service

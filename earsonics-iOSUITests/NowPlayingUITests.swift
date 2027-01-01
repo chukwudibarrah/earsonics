@@ -60,6 +60,88 @@ final class NowPlayingUITests: XCTestCase {
         XCTAssertNotEqual(miniPlayer.label, firstTitle, "Next didn't change the song")
     }
 
+    /// Stars in Now Playing rate the song on the server, and the queue can be
+    /// saved as a playlist, which is checked there and then deleted.
+    @MainActor
+    func testRatingASongAndSavingTheQueue() async throws {
+        let app = XCUIApplication()
+        addTeardownBlock { @MainActor in app.terminate() }
+        app.launchEnvironment = [
+            "EARSONICS_UITEST_SERVER_URL": TestServer.details.url,
+            "EARSONICS_UITEST_USERNAME": TestServer.details.username,
+            "EARSONICS_UITEST_PASSWORD": TestServer.details.password,
+            "EARSONICS_UITEST_CLEAR_LOCAL_QUEUE": "1",
+        ]
+        app.launchArguments = ["-queueLaunchBehaviour", "startFresh", "-syncQueueWithServer", "NO"]
+        app.launch()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        if springboard.buttons["Not Now"].waitForExistence(timeout: 4) { springboard.buttons["Not Now"].tap() }
+
+        let album = app.buttons.matching(identifier: "albumCard").firstMatch
+        _ = try XCTUnwrap(album.waitForExistence(timeout: 20) ? album : nil, "no albums on Home")
+        album.tap()
+        let play = app.buttons["Play"]
+        _ = play.waitForExistence(timeout: 15)
+        XCTAssertTrue(waitUntil(15) { play.isEnabled }, "the album's songs didn't load")
+        let miniPlayer = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH 'Now playing:'")).firstMatch
+        play.tapToPlay(showing: miniPlayer)
+        _ = try XCTUnwrap(miniPlayer.exists ? miniPlayer : nil, "no mini player")
+        miniPlayer.tap()
+        let playPause = app.buttons["nowPlaying.playPause"]
+        XCTAssertTrue(playPause.waitForExistence(timeout: 10))
+        playPause.tap()   // silent from here
+
+        // The fourth star, then the same one again to take the rating away.
+        let stars = app.descendants(matching: .any)["starRating"].firstMatch
+        _ = try XCTUnwrap(stars.waitForExistence(timeout: 5) ? stars : nil, "no stars in Now Playing")
+        let rating = { stars.value as? String }
+        for _ in 0..<2 where rating() != "No Rating" {   // someone else's, on the demo
+            let count = Int(rating()?.prefix(1) ?? "") ?? 1
+            stars.coordinate(withNormalizedOffset: CGVector(dx: (Double(count) - 0.5) / 5, dy: 0.5)).tap()
+            _ = waitUntil(10) { rating() == "No Rating" }
+        }
+        let fourth = stars.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5))
+        fourth.tap()
+        XCTAssertTrue(waitUntil(10) { rating() == "4 Stars" }, "it shows \(rating() ?? "nothing")")
+        attach(XCUIScreen.main.screenshot(), "stars")
+        fourth.tap()
+        XCTAssertTrue(waitUntil(10) { rating() == "No Rating" }, "it shows \(rating() ?? "nothing")")
+
+        // Save the queue under a name of its own.
+        app.buttons["Queue"].tap()
+        let save = app.buttons["Save Queue as Playlist"]
+        _ = try XCTUnwrap(save.waitForExistence(timeout: 5) ? save : nil, "no Save in the queue")
+        attach(XCUIScreen.main.screenshot(), "queue")
+        save.tap()
+        let alert = app.alerts["Save Queue as Playlist"]
+        _ = try XCTUnwrap(alert.waitForExistence(timeout: 5) ? alert : nil, "it didn't ask for a name")
+        let field = alert.textFields.firstMatch
+        XCTAssertTrue((field.value as? String)?.hasPrefix("Queue, ") == true, "no name filled in: \(field.value ?? "")")
+        let name = " test \(Int.random(in: 1000...9999))"
+        field.typeText(name)
+        attach(XCUIScreen.main.screenshot(), "saveQueue")
+        alert.buttons["Save"].tap()
+
+        var saved: [String: Any]?
+        for _ in 0..<15 where saved == nil {
+            try await Task.sleep(for: .seconds(1))
+            let playlists = try await DemoServerAPI.call("getPlaylists.view")["playlists"] as? [String: Any]
+            saved = (playlists?["playlist"] as? [[String: Any]])?.first { ($0["name"] as? String)?.hasSuffix(name) == true }
+        }
+        let playlist = try XCTUnwrap(saved, "the playlist isn't on the server")
+        _ = try await DemoServerAPI.call("deletePlaylist.view", [("id", playlist["id"] as? String ?? "")])
+        XCTAssertGreaterThan(playlist["songCount"] as? Int ?? 0, 1, "it was saved without its songs")
+    }
+
+    @MainActor
+    private func attach(_ screenshot: XCUIScreenshot, _ name: String) {
+        let shot = XCTAttachment(screenshot: screenshot)
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     /// Up Next can be edited: swipe to remove, swipe to play next, clear.
     @MainActor
     func testEditingUpNext() throws {
